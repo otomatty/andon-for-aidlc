@@ -1,10 +1,55 @@
 # aidlc-workflows の更新履歴と改善点
 
-最新の [2.11.3 の更新履歴](releases/2.11.3.md)と [2.11.2](releases/2.11.2.md)・[2.11.1](releases/2.11.1.md)・[2.11.0](releases/2.11.0.md)・[2.10.0](releases/2.10.0.md)・[2.9.0](releases/2.9.0.md) は全文を日本語で収録しています。過去版の履歴原文は英語を維持しています。
+最新の [2.11.5 の更新履歴](releases/2.11.5.md)と [2.11.4](releases/2.11.4.md)・[2.11.3](releases/2.11.3.md)・[2.11.2](releases/2.11.2.md)・[2.11.1](releases/2.11.1.md)・[2.11.0](releases/2.11.0.md)・[2.10.0](releases/2.10.0.md)・[2.9.0](releases/2.9.0.md) は全文を日本語で収録しています。過去版の履歴原文は英語を維持しています。
 
 このページは AIDLC Guide がまとめた日本語の改善点ガイドです。公式 CHANGELOG の全文訳ではありません。各版のリンクから、同梱した原文の変更内容・修正・移行手順を確認できます。
 
 [すべての更新履歴を開く](changelog.md)
+
+## 2.11.5 で変わったこと
+
+[2.11.5](releases/2.11.5.md) は2026年11月25日公開です。State Version 8 と基本 33 ステージは維持します。
+
+| 領域 | 具体的に変わったこと |
+| --- | --- |
+| 計画の質問と承認 | 計画名だけでも、自分の言葉で「進めて」と答えても、別のチャットからでも、依頼時の設定でその依頼が始まります。修正と続行を一緒に頼めば承認は一度で済み、複数ステージをまとめたゲートではすべての未解決の指摘を表示します |
+| 導入と更新 | 古い `aidlc config` は新しい版で設定したプロジェクトを変更せず、終了コード 5 で更新を案内します。新しい版で設定した作業を開いたときも更新手順が出ます。Git リポジトリでの初回設定では、チームのためにコミットするファイルを表示します |
+| チームの Unit | `/aidlc unit pin` はマージの質問を出す前に main との競合を調べます。競合があれば対象ファイルと解消手順を表示します |
+| モックアップと Unit 計画 | UI があるプロジェクトでは classic と workshop でも Refined Mockups が実行されます。Units Generation はモックアップを読み、どの Unit も公開しないストーリーやどの Unit も実装しない画面を指摘します |
+| 実装とチェックポイント | 開発エージェントは承認済みのコード計画全体をもとに実装します。`git pull` で取り込んだ同僚のファイルはビルドによる変更に含めません。Unit チェックポイントには前段のステージの未解決の指摘を表示し、チェックに不合格でも条件に応じて「そのまま承認」で進めます |
+| ナレッジベース | HTML のページを本文として読み、表は Markdown の表にします。追加済みのページは次回の `/aidlc knowledge sync` で読み直します |
+
+スクリプトに影響する変更は次のとおりです。条件と終了コードの詳細は[2.11.5 の更新履歴](releases/2.11.5.md#スクリプトの互換性)を参照してください。
+
+- 新しい版で設定したプロジェクトで古い `aidlc config` を実行すると、変更せず終了コード 5 を返します。
+- main と競合する Unit の `aidlc unit pin` は終了コード 1 を返します。Git 2.38 より前では、引き続き land でチェックします。
+- `aidlc system workspace-sync` のヘルプは使用方法を表示するだけです。未対応のフラグや語は拒否します。`aidlc engine worktree purge`、`restore`、`list`、`info` も余分な語を拒否します。
+- Claude Code と Codex CLI では、プラグインが未導入で何も compose していないプロジェクトでの `aidlc engine plugin sync` は終了コード 0 を返します。
+- `aidlc doctor --json` と `--quiet` の警告件数が増え、`status` が `warning` になる場合があります。Kiro の `aidlc config models --quiet` にモデルの警告行が加わり、`--json` には `agentModels` が加わります。
+
+Andon は導入・更新の対象を 2.11.5 にし、Kiro の導入・更新・元に戻すコマンドを新しいハーネス名に合わせました。表示名は「Kiro」と「Kiro CLI (V2)」です。チームの Unit の作業を保つジャンプと、スキップ済みステージを含む差し戻しをレビュー判定と進み具合に反映し、Unit フォルダー内の観察日誌を成果物に数えません。Git worktree で開いたときはメインのチェックアウトのスペースと作業に従い、Doctor の新しい診断を日本語で表示します。
+
+## 2.11.4 で変わったこと
+
+[2.11.4](releases/2.11.4.md) は2026年11月13日公開です。State Version 8 と基本 33 ステージは維持します。
+
+| 領域 | 具体的に変わったこと |
+| --- | --- |
+| Kiro | `aidlc config --harness kiro` で Kiro IDE と v3 エンジンの Kiro CLI に共通のハーネスを導入します。V2 エンジンの Kiro CLI は `--harness kiro-v2` を使います。`kiro-ide` も引き続き使えます。`aidlc config --yes` はプロジェクトで設定済みのハーネスをそのまま更新します |
+| チームの受け渡し | `/aidlc unit share` での共有、担当者のクレーム、承認済み Unit のコミットと publish、リードのレビュー・マージ・push は、受け渡しごとに一つの質問で進みます。統合ブランチは Way of Working に記録した `- **Integration branch**: <name>` の行から読みます |
+| ナレッジベースと Inception | Word・Excel・PDF を追加ツールなしで読みます。Inception は文書がすでに答えている質問を、回答・出典・短い引用とともに最初の一問にまとめ、確認や修正を求めます |
+| 計画、ルール、実装 | `infra` は Code Generation と Build and Test を加えた 15 ステージになりました。Practices Discovery のゲートは承認で `project.md` に加わるルールを示します。コード計画では、どの要件にもないテーブルやフィールドの追加を `Adds:` 行で示します |
+| Unit の記録と調査 | Unit ごとの観察日誌は `construction/<unit>/<stage>/memory.md` に置きます。`/aidlc-issue-report` は機微な情報を置き換え、実行の記録をローカルにまとめます |
+
+スクリプトに影響する変更は次のとおりです。詳細は[2.11.4 の更新履歴](releases/2.11.4.md#スクリプトの互換性)を参照してください。
+
+- Kiro CLI (V2) には `--harness kiro-v2` を渡します。保存された ID の `kiro` は引き続き Kiro CLI (V2) を表します。2.11.3 以前の手動コピーから Kiro を更新する場合は `--harness kiro-ide` を使います。`aidlc plugin build kiro` は共通の Kiro 向けです。
+- `copilot -p` で AI-DLC のコマンドを個別に許可・拒否する場合は、`shell(.aidlc/bin/aidlc-engine)` を対象にします。
+- エージェントを介さず `aidlc unit` を実行する場合は、先に `team.md` または `project.md` に `Integration branch` の行を追加します。`aidlc unit` はヘルプと未知の引数を明示的に処理します。依存 Unit が main に未取り込みなら pin と land は失敗し、pin の JSON の `evidence.reviewers_approved_over_concerns` は `{stage, findings}` の配列になります。
+- `aidlc system rollback` と `aidlc system versions install`・`prune` は、ヘルプや受け付けないフラグで処理を実行しません。`aidlc engine runtime` と `aidlc engine plugin list|sync` の `--help` も使用方法だけを表示します。
+- `aidlc engine intent add-repo` は、ローカルにない未登録のリポジトリに `--url` か `repos.json` の登録を求めます。`aidlc engine knowledge onboard` は指定した全パスを対象にし、上限超過や追加件数ゼロでは非ゼロで終了します。JSON に `not_added` が加わります。
+- 無人実行では、完了済み・アーカイブ済みの作業でも、承認済みの計画にないシステムパッケージの導入が保留されます。`infra` は 13 ステージから 15 ステージに増えました。
+- `aidlc doctor --json` の `status` はワークフローの警告があれば `warning` になり、`data.checks` と `--quiet` の警告件数に反映します。`aidlc engine gen runners --check` は Reverse Engineering のランナーがないと失敗し、無効にしたステージにプロジェクト独自のスキルがあっても失敗しません。
 
 ## 2.11.3 で変わったこと
 
@@ -26,7 +71,7 @@
 
 更新は `aidlc update` の後、各プロジェクトで `aidlc config --yes` を実行します（進行中の作業はそのまま続きます）。手動コピーでは `aidlc-copy-runtime-2.11.3.tar.gz` の `runtime/<harness>/` 全体を置き換えます。スクリプトに影響する変更は 3 つです。Windows では `aidlc.exe` が書かれた後、以前のリリースの `install.ps1` や `aidlc uninstall` では、そのリリースのインストールや完全な削除ができなくなるため、切り替えは `aidlc use <version>` を使います。承認した計画が名指ししていないシステムパッケージのインストールは、無人の実行でも保留されるため、CI のツールは AI-DLC が始まる前にインストールします。opencode 向けの `aidlc config runtime --check` は、1.18.29 より古い opencode 1 で失敗します。
 
-Andon では、プロジェクトやエンジンの版が対応版（2.11.3）と違うと「バージョン確認」の画面を表示し、必要な更新を案内します。
+Andon では、プロジェクトやエンジンの版が対応版（2.11.5）と違うと「バージョン確認」の画面を表示し、必要な更新を案内します。
 
 ## 2.11.2 で変わったこと
 
@@ -130,7 +175,7 @@ AIDLC Guide では、プロジェクトやエンジンの版が対応版（2.11.
 | [2.8.2](releases/2.8.2.md) | wave で実行中の工程に serial 用 Unit 操作を使えてしまう | `unit start/pause/resume` を状態・監査を変えずに拒否し、`unit complete --wave` を案内する。unit-major に戻した場合も残りの Unit を完了できる |
 | [2.8.1](releases/2.8.1.md) | 初期設定で既定値を選べない、同じ版への更新が失敗する、Cursor/Copilot のネイティブフックが動かない | Enter で既定値を受理し、通常の umask でも整合性を確認する。フックの引数を正しく渡し、Cursor の許可時にも有効な JSON を返す |
 
-更新履歴に残る [2.8.6](releases/2.8.6.md) は、上流が保存している未公開の開発履歴です。2.8.6 は公開されておらず、当時の正式な対象版は 2.8.2 でした。現在の同梱対象は 2.11.1 です。
+更新履歴に残る [2.8.6](releases/2.8.6.md) は、上流が保存している未公開の開発履歴です。2.8.6 は公開されておらず、当時の正式な対象版は 2.8.2 でした。現在の同梱対象は 2.11.5 です。
 
 ## 2.8.0 で変わったこと
 
