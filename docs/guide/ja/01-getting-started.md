@@ -10,7 +10,7 @@
   | --- | --- |
   | Codex CLI | 0.145.0 |
   | GitHub Copilot CLI | 1.0.74（VS Code だけのインストールには CLI が含まれない場合があります） |
-  | Kiro CLI | `kiro` 行は 2.6.0、`kiro-ide` 行は 2.24.1 |
+  | Kiro CLI | Kiro CLI (V2) は 2.6.0、Kiro は 2.24.1 |
 
 - **Codex CLI と Cursor には Git。** Codex CLI はプロジェクトのフックを Git リポジトリの中でしか見つけず、Cursor はリポジトリの外ではフックを飛ばすことがあるため、新しいフォルダでは `aidlc config` の前に `git init` を実行してください。
 - **ほかには何も要りません。** ネイティブインストーラーが AI-DLC の実行に必要なものをすべて持ち込むので、Bun や Node.js は不要です。
@@ -58,9 +58,9 @@ aidlc X.Y.Z (runtime X.Y.Z)
 
 これらの行の前に、ダウンロードはリリースファイルごとに `Downloaded <file>` の行を 1 行ずつ表示します。最近の GitHub CLI がないマシンでは、
 `WARN GitHub CLI attestation verification is unavailable; continuing with SHA-256 release checksums.`
-も表示されます。SHA-256 の検査は常に実行され、GitHub CLI は署名付き来歴の検査を加えます（[リリースの認証](18-install-and-lifecycle.md#release-authentication)）。Windows では、インストーラー自身の結果は `Installed AI-DLC X.Y.Z` で始まり、後の画面のパスは `.claude\` のように Windows の区切り文字を使います。プラグインマーケットプレイスの行は AI-DLC 自身のプラグイン向けです。そのパスを Claude Code か Codex で一度追加するか（[プラグイン](18-install-and-lifecycle.md#plugins)）、使わないなら飛ばしてください。
+も表示されます。SHA-256 の検査は常に実行され、GitHub CLI は署名付き来歴の検査を加えます（[リリースの認証](18-install-and-lifecycle.md#リリースの認証)）。Windows では、インストーラー自身の結果は `Installed AI-DLC X.Y.Z` で始まり、後の画面のパスは `.claude\` のように Windows の区切り文字を使います。プラグインマーケットプレイスの行は AI-DLC 自身のプラグイン向けです。そのパスを Claude Code か Codex で一度追加するか（[プラグイン](18-install-and-lifecycle.md#プラグイン)）、使わないなら飛ばしてください。
 
-プロジェクトのファイルを自分で管理したい場合や、ネイティブ実行ファイルをインストールできない場合はどうでしょうか。Bun が必要になるのは、この手動コピー方式だけです。[Bun](https://bun.sh/) を導入し、[リリース](https://github.com/awslabs/aidlc-workflows/releases/latest)から `aidlc-copy-runtime-X.Y.Z.tar.gz` を取得し、`runtime/<harness>/` ディレクトリ全体をプロジェクトへコピーして、[コピー経路](18-install-and-lifecycle.md#copy-channel)のとおり、その中のセットアップを一度実行してください。コピーで `.gitignore` や `AGENTS.md` が置き換えられることはなく、AI-DLC は自分の行を追記します。この手動コピー方式にネイティブの `aidlc` コマンドは不要です。
+プロジェクトのファイルを自分で管理したい場合や、ネイティブ実行ファイルをインストールできない場合はどうでしょうか。Bun が必要になるのは、この手動コピー方式だけです。[Bun](https://bun.sh/) を導入し、[リリース](https://github.com/awslabs/aidlc-workflows/releases/latest)から `aidlc-copy-runtime-X.Y.Z.tar.gz` を取得し、`runtime/<harness>/` ディレクトリ全体をプロジェクトへコピーして、[コピー経路](18-install-and-lifecycle.md#コピー経路)のとおり、その中のセットアップを一度実行してください。コピーで `.gitignore` や `AGENTS.md` が置き換えられることはなく、AI-DLC は自分の行を追記します。この手動コピー方式にネイティブの `aidlc` コマンドは不要です。
 
 ## 2. プロジェクトを設定する
 
@@ -95,7 +95,7 @@ $ aidlc config
 答えるまで何も書き込まれません。確認した内容は次のとおりです。
 
 - **Harness**: PATH で見つかったツールで、これを設定の対象にします。複数あれば、まずどれにするかを尋ねます。1 つもなければ、[ハーネスをインストールする前に設定する](#ハーネスをインストールする前に設定する)を参照してください。
-- **Project**: ここが Git リポジトリかどうか、AI-DLC がすでにここに設定されているかどうか。設定済みのプロジェクトでは、`aidlc config` はこれらの質問をする代わりに、置かれているものを確認します（[プロジェクトの設定と更新](18-install-and-lifecycle.md#configure-or-refresh-a-project)）。
+- **Project**: ここが Git リポジトリかどうか、AI-DLC がすでにここに設定されているかどうか。設定済みのプロジェクトでは、`aidlc config` はこれらの質問をする代わりに、置かれているものを確認します（[プロジェクトの設定と更新](18-install-and-lifecycle.md#プロジェクトの設定と更新)）。
 - **AWS**: AWS の認証情報が見つかったかどうか。これが関係するのは、モデルプロバイダーに Amazon Bedrock を選ぶ場合だけです。
 - **Runtime**: AI-DLC のフックが `aidlc` コマンドを見つけられるかどうか。ターミナルから起動した Claude Code はそのターミナルの PATH をフックに渡すので、シェルの PATH に `aidlc` があれば足ります。そのためこの行は、ターミナルから起動するよう伝えます。ここで数えた PATH の修正は、セットアップの最後に表示されます。代わりにデスクトップのアイコンから Claude Code を起動する場合は、手順 4 で `aidlc doctor` が何を追加すればよいかを伝えます。
 
@@ -104,7 +104,7 @@ $ aidlc config
 - **MCP servers on**: 5 つの[配布サーバー](#mcp-サーバーの任意設定)を載せた `.mcp.json`。
 - **All plugins**: インストール済みのプラグインをすべて有効にします。
 - **Current model provider preserved**: AI-DLC はプロバイダーの設定を書かないので、Claude Code はすでに使っているプロバイダーとログインをそのまま使います。
-- **balanced プリセット**: `aidlc.settings.json` に、AI-DLC 自身のエージェントが使う effort を記録します。あなた自身のチャットはモデルと effort をそのまま保ちます（[モデルと effort の選び方](18-install-and-lifecycle.md#choosing-a-model-and-effort)）。
+- **balanced プリセット**: `aidlc.settings.json` に、AI-DLC 自身のエージェントが使う effort を記録します。あなた自身のチャットはモデルと effort をそのまま保ちます（[モデルと effort の選び方](18-install-and-lifecycle.md#モデルと-effort-の選び方)）。
 
 続いて、Claude Code のステータスラインについてもう 1 つ尋ねます。
 
@@ -121,6 +121,10 @@ $ aidlc config
 
   Writing project files ... done  (.claude/ and aidlc/, 316 files)
   Recording model preset ... done  (aidlc.settings.json in this project)
+  Note: git does not track AI-DLC's setup for Claude Code in this project yet: .claude/, aidlc/,
+        .gitignore, .mcp.json and aidlc.settings.json. Commit them so teammates who use Claude Code
+        get the same setup.
+
   Setup complete. Start your first workflow:
 
     claude                         open Claude Code in this repo
@@ -224,18 +228,19 @@ $ aidlc config
 
 ```text
 $ aidlc config --harness claude --mcp defaults --yes
+  Note: git does not track AI-DLC's setup for Claude Code in this project yet: .claude/, aidlc/, .gitignore and .mcp.json. Commit them so teammates who use Claude Code get the same setup.
 configured /home/you/ci-demo for Claude Code X.Y.Z; next: open Claude Code in this project (if it is already open in this folder, exit it and start it again) and run `/aidlc --doctor`
 ```
 
 Kiro IDE では、`--yes` は、そこでセットアップが尋ねるすべてのプロジェクト向けの Kiro 設定に関する質問にも推奨の回答を選びます。Kiro IDE と Kiro CLI で Kiro の Workflows 機能をオフにし（オンの間は AI-DLC のレビューとヘルパーが動きません）、Windows で Kiro のターミナルがコマンドプロンプトのときは PowerShell に設定します。Workflows をオンに戻すには、
-`aidlc config trust --harness kiro-ide --kiro-workflows on --yes`（Kiro IDE）または
-`aidlc config trust --harness kiro-ide --kiro-cli-workflows on --yes`（Kiro CLI）を実行します。
+`aidlc config trust --harness kiro --kiro-workflows on --yes`（Kiro IDE）または
+`aidlc config trust --harness kiro --kiro-cli-workflows on --yes`（Kiro CLI）を実行します。
 
 `--harness` がないと、何も書き込む前に止まります。
 
 ```text
 $ aidlc config < /dev/null
-error: multiple harnesses are installed; pass --harness <claude|codex|copilot|cursor|kiro|kiro-ide|opencode>
+error: multiple harnesses are installed; pass --harness <claude|codex|copilot|cursor|kiro-v2|kiro|opencode>
 fix: aidlc config --harness <name>
 ```
 
@@ -246,7 +251,7 @@ $ aidlc config --harness claude --dry-run
 config plan for /home/you/ci-demo: create=330 update=0 merge=0 preserve=1 remove=0 conflict=0
 ```
 
-質問なしのセットアップはモデルプリセットを記録しないので、AI-DLC のエージェントは配布時の既定値を使います。どの質問にも対応するフラグがあります。[Config のオプション](18-install-and-lifecycle.md#config-options)と `aidlc config <section> --help` を参照してください。
+質問なしのセットアップはモデルプリセットを記録しないので、AI-DLC のエージェントは配布時の既定値を使います。どの質問にも対応するフラグがあります。[Config のオプション](18-install-and-lifecycle.md#config-のオプション)と `aidlc config <section> --help` を参照してください。
 
 ### ハーネスをインストールする前に設定する
 
@@ -291,9 +296,9 @@ $ git status --short
 | `aidlc.settings.json` | モデルプリセット | する |
 | `aidlc.settings.local.json`、`.claude/settings.local.json` | あなた自身の選択（ここではステータスライン） | しない。git 管理外 |
 
-チームが同じセットアップを得られるよう、最初の 5 つをコミットします。
+チームが同じセットアップを得られるよう、最初の 5 つをコミットします。Git リポジトリでは、そのハーネスで初めて `aidlc config` を実行したときに、対象が `Note:` の行に表示されます。
 `git add .claude aidlc .gitignore .mcp.json aidlc.settings.json && git commit -m "Set up AI-DLC"`。
-インストール済みのリリースからファイルを更新するには、いつでも `aidlc config` をもう一度実行します。あなたが編集したものは保たれます（[プロジェクトの設定と更新](18-install-and-lifecycle.md#configure-or-refresh-a-project)）。
+インストール済みのリリースからファイルを更新するには、いつでも `aidlc config` をもう一度実行します。あなたが編集したものは保たれます（[プロジェクトの設定と更新](18-install-and-lifecycle.md#プロジェクトの設定と更新)）。
 
 ## 4. 確認する
 
@@ -311,19 +316,21 @@ Machine
 Project (.claude, Claude Code)
   warn  AIDLC hooks have not run in this project yet
         fix: This is expected before your first Claude Code chat in this folder. ...
-  warn  Workspace records: 8 uncommitted change(s) under aidlc/ (advisory - the shared records travel by git; commit & push so teammates get them: `git add aidlc/ && git commit && git push`)
+  warn  Workspace records: 8 uncommitted change(s) under aidlc/ (advisory - the shared records travel by git; commit & push so teammates get them)
+        fix: add --verbose to see the details, correct the named condition, then run doctor again
+  warn  git does not track AI-DLC's setup for Claude Code in this project yet: .claude/, aidlc/, .gitignore, .mcp.json and aidlc.settings.json. Commit them so teammates who use Claude Code get the same setup.
         fix: add --verbose to see the details, correct the named condition, then run doctor again
   ok    49 checks passed
 
 Framework integrity
   ok    all 12 checks passed
 
-0 problems, 3 warnings.
+0 problems, 4 warnings.
 Warnings are advisory - if everything works, ignore them.
 Add --verbose to see every check.
 ```
 
-新しいプロジェクトでは、この 3 つの警告は想定どおりです。1 つ目が関係するのはデスクトップのアイコンから Claude Code を起動する場合だけで、2 つ目は最初のチャットの後に、3 つ目はコミットの後に消えます。`fail` の行は本当の問題で、対処方法が付いてきます。Claude Code の中では、`/aidlc --doctor` が同じ確認を実行します。
+新しいプロジェクトでは、この 4 つの警告は想定どおりです。1 つ目が関係するのはデスクトップのアイコンから Claude Code を起動する場合だけで、2 つ目は最初のチャットの後に、3 つ目と 4 つ目はコミットの後に消えます。`fail` の行は本当の問題で、対処方法が付いてきます。Claude Code の中では、`/aidlc --doctor` が同じ確認を実行します。
 
 ## 5. Claude Code での最初の実行
 
@@ -481,10 +488,6 @@ Review outcome: Concerns remain for your decision.
   metric is sufficient, or ask a follow-up to add a data-accuracy or reliability metric before
   inception begins.
 
-Approve accepts the open review findings R-01 (...), R-02 (...) and R-03 (The table carries a
-single, binary success metric ("at least one real...) as risk; you can also approve and ask for
-one to be fixed, or reject one as not applying, saying why.
-
 Decision options:
 - Approve - continue.
 - Request Changes - return to the listed artifacts so the required actions can be addressed.
@@ -494,6 +497,10 @@ Review: aidlc/spaces/default/intents/261013-inventory-rest-api/ideation/intent-c
 The two wording points (R-01, R-02) are things I added that you didn't confirm, and they're easy
 to remove. R-03 is your call: one success measure is enough, or you may want to add one for stock
 accuracy. After you approve, the next step is Feasibility & Constraints.
+
+Approve accepts the open review findings R-01 (...), R-02 (...) and R-03 (The table carries a
+single, binary success metric ("at least one real...) as risk; you can also approve and ask for
+one to be fixed, or reject one as not applying, saying why.
 
  Approval
  Intent Capture & Framing complete. How would you like to proceed?
@@ -531,8 +538,8 @@ aidlc/spaces/default/intents/261013-inventory-rest-api/
 | ハーネス | 設定値 | 起動 | 呼び出し |
 | --- | --- | --- | --- |
 | Claude Code | `claude` | `claude` | `/aidlc` |
-| Kiro（Kiro IDE、v3 の Kiro CLI） | `kiro-ide` | プロジェクトを開き、チャットパネルのエージェント選択で **aidlc** を選ぶか、プロジェクトで `kiro-cli --v3` を実行する（Kiro がフォルダを信頼するかを尋ね、中身を知っているときは **Trust, continue** を選ぶ） | `/aidlc` |
-| Kiro CLI (V2) | `kiro` | `kiro-cli --v2`（Kiro CLI 2.21.4 以降。それより古い場合は [Kiro CLI](harnesses/kiro-cli.md#前提条件) を参照） | `/aidlc` |
+| Kiro（Kiro IDE、v3 の Kiro CLI） | `kiro` | プロジェクトを開き、チャットパネルのエージェント選択で **aidlc** を選ぶか、プロジェクトで `kiro-cli --v3` を実行する（Kiro がフォルダを信頼するかを尋ね、中身を知っているときは **Trust, continue** を選ぶ） | `/aidlc` |
+| Kiro CLI (V2) | `kiro-v2` | `kiro-cli --v2`（Kiro CLI 2.21.4 以降。それより古い場合は [Kiro CLI (V2) の前提条件](harnesses/kiro.md#kiro-cli-v2-の前提条件) を参照） | `/aidlc` |
 | Codex CLI | `codex` | `codex` | `$aidlc` |
 | Cursor | `cursor` | Cursor を開く、または `agent` を実行する | `/aidlc` |
 | opencode | `opencode` | `opencode` | `/aidlc` |
@@ -544,15 +551,15 @@ config の後は、config がツールごとに示す 1 つの手順を済ませ
 | --- | --- |
 | Claude Code | このフォルダで Claude Code をすでに開いている場合は、終了して起動し直す |
 | Kiro（Kiro IDE、v3 の Kiro CLI） | 設定済みプロジェクトを開き、チャットパネルのエージェント選択で **aidlc** を選ぶか、プロジェクトで `kiro-cli --v3` を起動する（Kiro がフォルダを信頼するかを尋ね、中身を知っているときは **Trust, continue** を選ぶ） |
-| Kiro CLI (V2) | `kiro-cli --v2` を起動する（Kiro CLI 2.21.4 以降。それより古い場合は [Kiro CLI](harnesses/kiro-cli.md#前提条件) を参照）。プロジェクトが AI-DLC エージェントを選択する |
+| Kiro CLI (V2) | `kiro-cli --v2` を起動する（Kiro CLI 2.21.4 以降。それより古い場合は [Kiro CLI (V2) の前提条件](harnesses/kiro.md#kiro-cli-v2-の前提条件) を参照）。プロジェクトが AI-DLC エージェントを選択する |
 | Codex CLI | フックの信頼確認を承認するか、生成された trust seed を適用 |
 | Cursor | 設定済みプロジェクトを開く、または `agent` を起動 |
 | opencode | プロジェクト内で `opencode` を起動 |
 | GitHub Copilot | プロジェクトフォルダを信頼する |
 
-ウェルカムメッセージは Claude Code だけのものです。AI-DLC は Claude Code では独自のステータスラインを描画します。Codex では、セットアップが Codex 組み込みのステータスラインを提案し、AI-DLC がタスクの進捗を最新に保ちます。Kiro CLI 2.24.1 以降の v3 エンジンには、`kiro-ide` を使い、`kiro-cli --v3` を起動します（フォルダを信頼するかを尋ね、中身を知っているときは **Trust, continue** を選びます）。`kiro` は Kiro CLI (V2) です（既存の `kiro` プロジェクトの切り替え方は [Kiro CLI](harnesses/kiro-cli.md) を参照）。
+ウェルカムメッセージは Claude Code だけのものです。AI-DLC は Claude Code では独自のステータスラインを描画します。Codex では、セットアップが Codex 組み込みのステータスラインを提案し、AI-DLC がタスクの進捗を最新に保ちます。Kiro CLI 2.24.1 以降の v3 エンジンには、`kiro` を使い、`kiro-cli --v3` を起動します（フォルダを信頼するかを尋ね、中身を知っているときは **Trust, continue** を選びます）。`kiro-v2` は Kiro CLI (V2) です（既存の Kiro CLI (V2) プロジェクトの切り替え方は [Kiro CLI (V2)](harnesses/kiro.md#kiro-cli-v2) を参照）。
 
-Kiro IDE では、フォルダを信頼してウィンドウを再読み込みするまで、エージェント選択に **aidlc** エージェントは表示されません。Restricted Mode のバナーが出ている場合は、バナーの **Manage**、続いて **Trust** を選び、**Developer: Reload Window** を実行します（[初回の実行](harnesses/kiro-ide.md#初回の実行)を参照）。まだ信頼していないフォルダで Kiro IDE 自身のターミナルを使うと、Kiro はまずそのフォルダを信頼するかを尋ねます。信頼するとそのフォルダの `.kiro` フックがあなたのマシンでコマンドを実行できるようになるため、**Trust Folder & Continue** を選ぶのは自分のプロジェクトか確認済みのプロジェクトだけにしてください。
+Kiro IDE では、フォルダを信頼してウィンドウを再読み込みするまで、エージェント選択に **aidlc** エージェントは表示されません。Restricted Mode のバナーが出ている場合は、バナーの **Manage**、続いて **Trust** を選び、**Developer: Reload Window** を実行します（[初回の実行](harnesses/kiro.md#初回の実行)を参照）。まだ信頼していないフォルダで Kiro IDE 自身のターミナルを使うと、Kiro はまずそのフォルダを信頼するかを尋ねます。信頼するとそのフォルダの `.kiro` フックがあなたのマシンでコマンドを実行できるようになるため、**Trust Folder & Continue** を選ぶのは自分のプロジェクトか確認済みのプロジェクトだけにしてください。
 
 残りは[他ハーネスで動かす](harnesses/README.md)の下にある各ツールの章で扱います。
 

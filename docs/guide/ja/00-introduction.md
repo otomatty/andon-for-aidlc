@@ -10,7 +10,7 @@ AI-DLC（AI-Driven Development Life Cycle）は、AI を使った開発を、繰
 
 起動はコマンド一つです。
 
-```text
+```
 /aidlc Build a REST API for inventory management
 ```
 
@@ -56,7 +56,7 @@ AI-DLC を**使って**ソフトウェアを作る人向けです。
 | スコープ | 11（enterprise から express、workshop を含む）+ あなたの言葉からエージェントが提案するプラン |
 | 深度 | 3（Minimal / Standard / Comprehensive） |
 | テスト戦略 | 3（Minimal / Standard / Comprehensive） |
-| 監査イベントの種類 | 131 |
+| 監査イベントの種類 | 134 |
 
 ## 章立て
 
