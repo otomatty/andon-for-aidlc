@@ -1,4 +1,4 @@
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { MatrixCell } from "@andon/shared-types";
@@ -116,6 +116,31 @@ describe("buildMatrix", () => {
 });
 
 describe("buildMatrixForUnit", () => {
+  it("excludes Unit diaries from artifacts and legacy verdicts", async () => {
+    const record = await mkdtemp(path.join(tmpdir(), "guide-unit-diary-"));
+    try {
+      const design = path.join(record, "construction/unit-a/functional-design");
+      const code = path.join(record, "construction/unit-a/code-generation");
+      await mkdir(design, { recursive: true });
+      await mkdir(code, { recursive: true });
+      await writeFile(path.join(design, "memory.md"), "**Verdict:** NOT-READY");
+      await writeFile(path.join(code, "memory.md"), "**Verdict:** NOT-READY");
+      await writeFile(path.join(code, "a-plan.md"), "**Verdict:** READY");
+      const { value } = expectOk(await buildMatrixForUnit(record, "unit-a", STAGES));
+      expect(value).toEqual([
+        { unit: "unit-a", stage: "functional-design", files: [], verdict: null },
+        {
+          unit: "unit-a",
+          stage: "code-generation",
+          files: ["a-plan.md"],
+          verdict: "READY",
+        },
+      ]);
+    } finally {
+      await rm(record, { recursive: true, force: true });
+    }
+  });
+
   it("returns exactly one row without scanning the other units (P-RC-2b)", async () => {
     const { value } = expectOk(await buildMatrixForUnit(RECORD, "unit-alpha", STAGES));
     expect(value.map((c) => c.stage)).toEqual(STAGES);

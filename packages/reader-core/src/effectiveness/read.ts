@@ -4,6 +4,7 @@ import { guardPath, mapBounded, readBounded, withResult } from "@andon/core-util
 import type { EffectivenessPayload, IntentEffectiveness, ReadResult } from "@andon/shared-types";
 import { LOCAL_AUDIT_DIRNAME, withoutLocalRecordCopies } from "../audit/local-record.ts";
 import { indexIntentRecords, intentRecord, sortIntentNames } from "../intents/order.ts";
+import { readActiveSpace } from "../intents/spaces.ts";
 import { parseState } from "../parse/state.ts";
 import { deriveEffectiveness } from "./derive.ts";
 import {
@@ -181,11 +182,9 @@ export function getEffectiveness(
       return { error: true, reason: "invalid measurement time" };
     const budget: ScanBudget = { remaining: MAX_SCAN_BYTES };
     const warnings: string[] = [];
-    const cursor = await readFile(rootPath, "aidlc/active-space", budget, 4096);
-    if (!cursor.ok && cursor.reason !== "not-found") return { error: true, reason: cursor.reason };
-    const space = cursor.ok ? cursor.value.split(/\r?\n/)[0]?.trim() || "default" : "default";
-    if (!SAFE_SEGMENT.test(space) || space === "." || space === "..")
-      return { error: true, reason: "outside-record" };
+    const activeSpace = await readActiveSpace(rootPath);
+    if (!("ok" in activeSpace)) return activeSpace;
+    const space = activeSpace.value;
     const intentRoot = `aidlc/spaces/${space}/intents`;
     const names = (await directory(rootPath, intentRoot, warnings, true)).filter(
       (name) => SAFE_SEGMENT.test(name) && name !== "." && name !== "..",
@@ -214,15 +213,22 @@ export function getEffectiveness(
           )
         : null;
     if (usageDisabled) warnings.push("usage tracking disabled; token and cost data withheld");
-    // Producer DEFAULT_RATES remains the floor even without a shipped table.
+    // Producer DEFAULT_RATES (v2.11.5) remains the floor even without a shipped table.
     const knownModels = new Set([
+      "opus-5-5",
       "opus-5",
       "opus-4-8",
       "opus-4-7",
       "opus-4-6",
+      "opus-4-5",
+      "sonnet-5-5",
       "sonnet-5",
       "sonnet-4-6",
+      "sonnet-4-5",
+      "haiku-5-5",
       "haiku-4-5",
+      "fable-5-2",
+      "fable-5-1",
       "fable-5",
       ...[rates, override].flatMap((table) =>
         Object.entries(objectOf(table?.rates) ?? {})

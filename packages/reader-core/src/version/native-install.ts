@@ -2,6 +2,7 @@ import { accessSync, constants, existsSync, readFileSync, statSync } from "node:
 import { homedir } from "node:os";
 import path from "node:path";
 import { canonicalPathSync } from "@andon/core-utils";
+import { gitDirectories } from "../git-worktree.ts";
 import { isReleaseId } from "./release-id.ts";
 
 /**
@@ -63,30 +64,52 @@ export function readNativeInstall(projectRoot?: string): NativeInstall | null {
       const pinned = readFileSync(path.join(projectRoot, ".aidlc-version"), "utf8").trim();
       if (!isReleaseId(pinned)) return null;
       const pinnedExecutable = path.join(root, "versions", pinned, path.basename(expected));
-      const target = readFileSync(
-        path.join(projectRoot, "aidlc", ".aidlc-sessions", "pin-target"),
-        "utf8",
-      );
-      if (!/^[^\r\n]+\r?\n?$/.test(target)) return null;
-      const targetPath = target.replace(/\r?\n$/, "");
-      if (
-        !path.isAbsolute(targetPath) ||
-        canonicalPathSync(targetPath) !== canonicalPathSync(pinnedExecutable) ||
-        !statSync(pinnedExecutable).isFile()
-      )
-        return null;
+      if (!statSync(pinnedExecutable).isFile()) return null;
       if (process.platform !== "win32") accessSync(pinnedExecutable, constants.X_OK);
       const registry: unknown = JSON.parse(readFileSync(path.join(root, "pins.json"), "utf8"));
       if (!registry || typeof registry !== "object" || Array.isArray(registry)) return null;
       const projectPath = canonicalPathSync(projectRoot);
-      const registered = Object.entries(registry).filter(([candidate]) => {
+      const registrations = new Map<string, Set<unknown>>();
+      for (const [candidate, registeredVersion] of Object.entries(registry)) {
+        if (!path.isAbsolute(candidate)) continue;
         try {
-          return canonicalPathSync(candidate) === projectPath;
+          const canonical = canonicalPathSync(candidate);
+          const versions = registrations.get(canonical) ?? new Set();
+          versions.add(registeredVersion);
+          registrations.set(canonical, versions);
         } catch {
-          return false;
+          // A checkout that cannot be resolved cannot confer a pin.
         }
-      });
-      if (registered.length === 0 || registered.some(([, value]) => value !== pinned)) return null;
+      }
+      const registered = registrations.get(projectPath);
+      if (registered && registered.size > 1) return null;
+      if (registered?.has(pinned)) {
+        const target = readFileSync(
+          path.join(projectRoot, "aidlc", ".aidlc-sessions", "pin-target"),
+          "utf8",
+        );
+        if (!/^[^\r\n]+\r?\n?$/.test(target)) return null;
+        const targetPath = target.replace(/\r?\n$/, "");
+        if (
+          !path.isAbsolute(targetPath) ||
+          canonicalPathSync(targetPath) !== canonicalPathSync(pinnedExecutable)
+        )
+          return null;
+      } else {
+        // Dispatch would register a linked worktree and create its own target.
+        const dirs = gitDirectories(projectRoot);
+        if (!dirs || dirs.own === dirs.common) return null;
+        const sibling = [...registrations].some(([candidate, versions]) => {
+          if (candidate === projectPath || versions.size !== 1) return false;
+          const registeredVersion = versions.values().next().value;
+          return (
+            typeof registeredVersion === "string" &&
+            isReleaseId(registeredVersion) &&
+            gitDirectories(candidate)?.common === dirs.common
+          );
+        });
+        if (!sibling) return null;
+      }
       return { executable: canonicalPathSync(pinnedExecutable), version: pinned, binDir };
     }
     return { executable: canonicalPathSync(expected), version, binDir };
