@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -6,7 +7,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   CAPTURE_TIMESTAMP,
   doctorSourceDigests,
+  expectedFromUpstream,
   normalizeCaptureTimes,
+  stageDoctorWorkspace,
 } from "./capture-doctor-fixtures.ts";
 import { checkCandidate, compareRecordedCaptures } from "./check-doctor-candidate.ts";
 import { readFrom, workflowsTarget } from "./check-workflows-compatibility.ts";
@@ -152,4 +155,71 @@ describe("capture normalization", () => {
       "version 2.11.0 (2026-10-08)",
     );
   });
+});
+
+describe("capture preparation", () => {
+  it.each([
+    { channel: "copy", files: ["aidlc/settings.json"] },
+    { channel: "native", files: [".claude/settings.json", ".gitignore", "aidlc/settings.json"] },
+  ] as const)("stages the $channel workspace for the seed commit", ({ channel, files }) => {
+    const cwd = temp();
+    const env = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: path.join(cwd, ".git", "fixture-global-config"),
+    };
+    execFileSync("git", ["init", "--quiet"], { cwd, env, stdio: "ignore" });
+    mkdirSync(path.join(cwd, "aidlc"));
+    mkdirSync(path.join(cwd, ".claude"));
+    writeFileSync(path.join(cwd, "aidlc/settings.json"), "{}\n");
+    writeFileSync(path.join(cwd, ".claude/settings.json"), "{}\n");
+    writeFileSync(path.join(cwd, ".gitignore"), "ignored.txt\n");
+    writeFileSync(path.join(cwd, "ignored.txt"), "ignored\n");
+
+    stageDoctorWorkspace("git", cwd, env, channel);
+
+    const staged = execFileSync("git", ["ls-files", "--cached", "-z"], {
+      cwd,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+      encoding: "utf8",
+    });
+    expect(staged.split("\0").filter(Boolean)).toEqual(files);
+  });
+
+  it.each([true, false])(
+    "counts a workflow warning once when present in upstream checks: %s",
+    (inChecks) => {
+      const label = "[plan-marker-malformed] The plan marker is malformed.";
+      const fix = "Correct the marker.";
+      const checks = [{ pass: true, label: "Project runtime stamp: 2.11.5 (claude)" }];
+      const finding = {
+        pass: false,
+        severity: "warn",
+        label,
+        fix,
+      };
+      const expected = expectedFromUpstream(
+        inChecks ? [...checks, finding] : checks,
+        [
+          {
+            id: "plan-marker-malformed",
+            severity: "warning",
+            summary: "The plan marker is malformed.",
+            remedy: fix,
+          },
+        ],
+        0,
+        "aidlc",
+      );
+      expect(expected.counts).toEqual({ passed: 1, warnings: 1, failed: 0 });
+      expect(expected.checks).toHaveLength(2);
+      expect(expected.checks[1]).toEqual({
+        section: "project",
+        status: "warn",
+        originalLabel: label,
+        originalFix: fix,
+      });
+    },
+  );
 });

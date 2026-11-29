@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { harnessArgFor } from "../packages/shared-types/src/workflows-management.ts";
 import {
   type DoctorCommandResult,
   parseDoctorFormat,
@@ -55,12 +56,13 @@ export type DoctorRelease = {
 };
 export type DoctorRegistry = { schemaVersion: number; releases: Record<string, DoctorRelease> };
 
-export function checkCapturedVersion(capture: DoctorCapture, expected: ExpectedDoctor): void {
-  if (
-    !expected.checks.some(
-      (c) => c.originalLabel === `Project runtime stamp: ${capture.version} (${capture.harness})`,
-    )
-  ) {
+export function checkCapturedVersion(
+  capture: Pick<DoctorCapture, "version" | "harness">,
+  expected: ExpectedDoctor,
+): void {
+  const harness = harnessArgFor(capture.harness, capture.version);
+  const stamp = `Project runtime stamp: ${capture.version} (${harness})`;
+  if (!expected.checks.some((c) => c.originalLabel === stamp)) {
     throw new Error("captured runtime stamp does not match the declared release/harness");
   }
 }

@@ -145,6 +145,14 @@ export function parseDoctorFormat(
       sawHeader = true;
       continue;
     }
+    if (
+      sawHeader &&
+      sectionCount === 0 &&
+      !footer &&
+      /^Project folder for this report: .+ \(not the folder you ran doctor from\)\.$/.test(line)
+    ) {
+      continue;
+    }
     const nextSection = sectionFor(line);
     if (nextSection && sawHeader && !footer) {
       finishCheck();

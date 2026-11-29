@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parseDoctorOutput } from "../packages/vscode-extension/src/doctor-output.ts";
 import { readFrom, workflowsTarget } from "./check-workflows-compatibility.ts";
 import {
+  checkCapturedVersion,
   checkDoctorEvidence,
   compareDoctorContract,
   DOCTOR_FIXTURES,
@@ -82,6 +83,27 @@ function broken(change: (value: DoctorRegistry) => void): string[] {
 }
 
 describe("Doctor release evidence", () => {
+  it.each([
+    ["2.11.3", "kiro", "kiro-v2"],
+    ["2.11.4", "kiro-v2", "kiro"],
+    ["2.11.5", "kiro-v2", "kiro"],
+  ])("checks the Kiro runtime stamp against release %s", (version, name, otherName) => {
+    const capture = { version, harness: "kiro" };
+    const expected = (harness: string) => ({
+      code: 0,
+      counts: { passed: 1, warnings: 0, failed: 0 },
+      checks: [
+        {
+          section: "project",
+          status: "ok",
+          originalLabel: `Project runtime stamp: ${version} (${harness})`,
+        },
+      ],
+    });
+    expect(() => checkCapturedVersion(capture, expected(name))).not.toThrow();
+    expect(() => checkCapturedVersion(capture, expected(otherName))).toThrow("runtime stamp");
+  });
+
   it("requires actual target captures and validates every committed file and translation", () => {
     expect(release?.kind).toBe("captured");
     expect(release?.captures?.length).toBeGreaterThanOrEqual(
