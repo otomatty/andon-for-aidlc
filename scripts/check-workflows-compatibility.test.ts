@@ -1,12 +1,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-  checkMetadata,
-  type ReadText,
-  readFrom,
-  workflowsTarget,
-} from "./check-workflows-compatibility.ts";
+import { checkMetadata } from "./check-workflows-compatibility.ts";
+import { type ReadText, readFrom, workflowsTarget } from "./lib/workflows-pin.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = readFrom(root);
@@ -26,6 +22,7 @@ describe("offline workflows release gate", () => {
       ),
     );
     for (const component of [
+      ".aidlc-version",
       "agent-map",
       "bridge-map",
       "installer target",
@@ -51,6 +48,11 @@ describe("offline workflows release gate", () => {
       ),
     ).toEqual([expect.stringContaining(`${map}: expected`)]);
   });
+  it("rejects a .aidlc-version-only bump", () => {
+    expect(checkMetadata(changed(".aidlc-version", () => `${next}\n`))).toEqual([
+      expect.stringContaining(".aidlc-version: expected"),
+    ]);
+  });
   it("rejects an installer-only bump", () => {
     expect(
       checkMetadata(
@@ -61,6 +63,7 @@ describe("offline workflows release gate", () => {
     ).toEqual([expect.stringContaining("installer target")]);
   });
   it.each([
+    ".aidlc-version",
     "AGENTS.md",
     "README.md",
     ".cursor/tools/aidlc-version.ts",

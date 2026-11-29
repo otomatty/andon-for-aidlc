@@ -52,7 +52,8 @@ import {
   upstreamBlobUrl,
 } from "../packages/shared-types/src/index.ts";
 import { planShellPatches, SHELL_OVERRIDES, shellHash } from "./shell-patches.ts";
-import { parseAidlcVersion, unportablePaths } from "./sync-official-docs.ts";
+import { unportablePaths } from "./lib/portable-paths.ts";
+import { parseAidlcVersion } from "./lib/workflows-pin.ts";
 
 /** Where the framework version sits inside every harness tree. */
 const VERSION_REL = path.join("tools", "aidlc-version.ts");

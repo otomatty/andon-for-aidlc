@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseDoctorOutput } from "../packages/vscode-extension/src/doctor-output.ts";
-import { readFrom, workflowsTarget } from "./check-workflows-compatibility.ts";
+import { readFrom, workflowsTarget } from "./lib/workflows-pin.ts";
 import {
   checkCapturedVersion,
   checkDoctorEvidence,

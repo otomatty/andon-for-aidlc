@@ -113,7 +113,9 @@ jq '.version="0.2.1"' packages/vscode-extension/package.json > tmp && mv tmp pac
 
 ### 互換性チェック（docs 以外の追随）
 
-`bun run check:workflows-compatibility` はネットワークなしで動きます。manifest、索引、bridge / agent / artifact マップ、両シェルと stamp、reader の状態版、GUI 導入先、README / AGENTS の宣言、Doctor の証跡を完全一致で照合します。欠落や不一致は終了コード 1 です。通常の `bun run check` に含まれます。
+docs と両シェルの同期後、map の説明本文を確認してから `bun run stamp:workflows-pin` を実行します。manifest の対象版から README / AGENTS、bridge / agent マップ、GUI 導入先、`.aidlc-version` の版表記を更新し、artifact マップを再生成します。`bun run stamp:workflows-pin --check` は対象ファイルへの書き込みを行わず、差分があれば一覧を出して終了コード 1 を返します。
+
+`bun run check:workflows-compatibility` はネットワークなしで動きます。manifest、索引、bridge / agent / artifact マップ、両シェルと stamp、`.aidlc-version`、reader の状態版、GUI 導入先、README / AGENTS の宣言、Doctor の証跡を完全一致で照合します。欠落や不一致は終了コード 1 です。通常の `bun run check` に含まれます。
 
 `bun scripts/check-workflows-drift.ts --upstream <checkout>` は調査用のレポートとして残しています。こちらの終了コード 0 や `blocking=0` は出荷の許可ではありません。ステージの入出力、エージェント、リンク、成果物説明の再生成チェックも引き続き必要です。
 
@@ -140,7 +142,7 @@ bun run check:workflows-compatibility
 
 採取先は空の新しいディレクトリを指定します。前回の採取物と再実行の一部が混ざるのを防ぐため、既存の `candidate.json` がある場所は拒否します。`--copy-only` は採取器の調査用です。出荷検査を満たすにはネイティブ版を含む全ケースが必要です。
 
-`prepare-workflows-update.ts <公式checkout> <OS別採取物の親ディレクトリ>` が同期候補をまとめます。親ディレクトリの各子フォルダーに、各 OS の `candidate.json` と採取物を置いてください。ソースに未確認の変更がある場合は、自動登録を止めます。診断コードと表示変更をレビューし、parser・日本語訳・回帰テストを更新してから採取をやり直し、版別の検証記録を更新します。通すために未知行を消したり、期待値を parser の結果で上書きしたりしないでください。
+`prepare-workflows-update.ts <公式checkout> <OS別採取物の親ディレクトリ>` が同期と版表記の更新を行い、同期候補をまとめます。親ディレクトリの各子フォルダーに、各 OS の `candidate.json` と採取物を置いてください。ソースに未確認の変更がある場合は、自動登録を止めます。診断コードと表示変更をレビューし、parser・日本語訳・回帰テストを更新してから採取をやり直し、版別の検証記録を更新します。通すために未知行を消したり、期待値を parser の結果で上書きしたりしないでください。
 
 main の required checks は `workflows-compatibility`、3 OS の `doctor-contract`、3 OS の `check`、`release-labels` です。
 

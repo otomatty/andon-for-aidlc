@@ -42,6 +42,7 @@ function fixture() {
   write("docs/guide/en/intro.md");
   write("packages/docs-bridge/data/artifact-map.json", "{}\n");
   for (const file of [
+    ".aidlc-version",
     ".claude/placeholder",
     ".cursor/placeholder",
     "README.md",
@@ -77,6 +78,7 @@ describe("docs sync PR staging", () => {
 
   it("includes generated metadata and the artifact map but excludes unrelated outputs", () => {
     const { git, write } = fixture();
+    write(".aidlc-version", "999.0.0\n");
     write("docs/official-docs.manifest.json", "{}\n");
     write("docs/official-docs.index.json", "{}\n");
     write("docs/reviews/sync.md");
@@ -88,6 +90,7 @@ describe("docs sync PR staging", () => {
     write("coverage/report.json");
     write("packages/unrelated/output.ts");
     git("add", "--", ...addPaths);
+    expect(git("show", ":.aidlc-version")).toBe("999.0.0");
     const staged = git("ls-files").split("\n");
     expect(staged).toEqual(
       expect.arrayContaining([

@@ -22,7 +22,7 @@ import {
   GENERATOR_VERSION,
   hash,
 } from "./doctor-evidence.ts";
-import { parseAidlcVersion } from "./sync-official-docs.ts";
+import { parseAidlcVersion } from "./lib/workflows-pin.ts";
 
 function run(executable: string, args: string[], cwd: string, env?: NodeJS.ProcessEnv) {
   const result = spawnSync(executable, args, {

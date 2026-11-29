@@ -1,5 +1,6 @@
 /**
- * Local translations of the core doctor messages shipped with AI-DLC 2.8.x–2.11.5.
+ * Local translations of the core AI-DLC Doctor messages.
+ * Supported versions are derived from the Doctor compatibility registry.
  * Keep templates anchored: captures are paths, commands, names, counts, or explicitly
  * marked original OS/parser details. Unknown explanations stay available verbatim.
  */

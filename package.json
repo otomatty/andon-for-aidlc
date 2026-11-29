@@ -30,6 +30,7 @@
     "build:dashboard:webview": "vite build packages/dashboard --mode webview",
     "build:official-docs-media": "bun scripts/copy-official-docs-media.ts",
     "build:docs-index": "bun scripts/build-docs-index.ts",
+    "stamp:workflows-pin": "bun scripts/stamp-workflows-pin.ts",
     "build:artifact-map": "bun scripts/build-artifact-map.ts",
     "build:extension": "bun run build:dashboard:webview && bun run build:official-docs-media && bun run --cwd packages/vscode-extension build && bun scripts/build-bundled-plugins.ts --check --out packages/vscode-extension/dist/plugins",
     "package:extension": "bun run build:extension && bun run --cwd packages/vscode-extension package"

@@ -12,14 +12,13 @@ import {
   stageDoctorWorkspace,
 } from "./capture-doctor-fixtures.ts";
 import { checkCandidate, compareRecordedCaptures } from "./check-doctor-candidate.ts";
-import { readFrom, workflowsTarget } from "./check-workflows-compatibility.ts";
+import { readFrom, updateVersionDeclarations, workflowsTarget } from "./lib/workflows-pin.ts";
 import {
   DOCTOR_FIXTURES,
   DOCTOR_REGISTRY,
   type DoctorRegistry,
   type DoctorRelease,
 } from "./doctor-evidence.ts";
-import { updateVersionDeclarations } from "./prepare-workflows-update.ts";
 import { recordDoctorCandidates } from "./record-doctor-candidate.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -132,7 +131,14 @@ describe("Doctor update candidate", () => {
   });
   it("updates authored version declarations without touching the extension release version", () => {
     const dir = workspace();
-    updateVersionDeclarations(dir, target.version, "999.0.0");
+    for (const file of [".aidlc-version", ".claude/tools/data/stage-graph.json"]) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      cpSync(path.join(root, file), path.join(dir, file));
+    }
+    const manifest = path.join(dir, "docs/official-docs.manifest.json");
+    const current = JSON.parse(readFileSync(manifest, "utf8"));
+    writeFileSync(manifest, JSON.stringify({ ...current, sourceVersion: "999.0.0" }));
+    updateVersionDeclarations(dir);
     for (const map of ["bridge-map", "agent-map"])
       expect(
         JSON.parse(readFileSync(path.join(dir, `packages/docs-bridge/data/${map}.json`), "utf8"))

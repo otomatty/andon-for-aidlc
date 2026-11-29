@@ -7,14 +7,8 @@ import {
   buildFindings,
   type DriftFinding,
   diffSlugs,
-  expectedSourceVersion,
   formatDriftSection,
   LOCAL_ONLY_AGENTS,
-  parseAgentsDeclaration,
-  parseDataLintStageCount,
-  parseReadmeDeclaration,
-  parseUpstreamStateVersion,
-  parseWorkspaceStateVersions,
   readUpstreamAgents,
   readUpstreamStages,
   readWorkspaceFacts,
@@ -22,6 +16,13 @@ import {
   type UpstreamFacts,
   type WorkspaceFacts,
 } from "./check-workflows-drift.ts";
+import {
+  expectedSourceVersion,
+  parseAgentsDeclaration,
+  parseReadmeDeclaration,
+  parseUpstreamStateVersion,
+  parseWorkspaceStateVersions,
+} from "./lib/workflows-pin.ts";
 
 function write(root: string, rel: string, body: string): void {
   const abs = join(root, rel);
@@ -66,7 +67,6 @@ function seedWorkspace(options?: {
   stages?: readonly string[];
   agents?: readonly string[];
   sourceVersion?: string;
-  dataLintCount?: number;
   agentsVersion?: string;
   readmeVersion?: string;
   /** Write no README at all, so the missing-declaration path can be exercised. */
@@ -118,11 +118,6 @@ function seedWorkspace(options?: {
       `**対応 aidlc-workflows バージョン: ${options?.readmeVersion ?? "2.7.0"}**（State Version **8** / **${MAPPED.length + 1}** ステージ）\n`,
     );
   }
-  write(
-    root,
-    "packages/docs-bridge/tests/data-lint.test.ts",
-    `expect(stageEntries).toHaveLength(${options?.dataLintCount ?? MAPPED.length + 1});\n`,
-  );
   return root;
 }
 
@@ -141,7 +136,6 @@ const WORKSPACE: WorkspaceFacts = {
   agents: ["orchestrator", "aidlc-product-agent"],
   agentSourceVersion: "aidlc 2.7.0 (State Version 8)",
   mappedStageSlugs: ["intent-capture"],
-  dataLintStageCount: 2,
   agentsDeclaration: { version: "2.7.0", stateVersion: 8, stages: 2 },
   readmeDeclaration: {
     declared: true,
@@ -269,11 +263,6 @@ describe("parsers", () => {
     ).toBeNull();
   });
 
-  it("reads the pinned stage count out of the data-lint suite", () => {
-    expect(parseDataLintStageCount("expect(stageEntries).toHaveLength(33);")).toBe(33);
-    expect(parseDataLintStageCount("expect(termEntries).toHaveLength(11);")).toBeNull();
-  });
-
   it("builds the sourceVersion string both maps carry", () => {
     expect(expectedSourceVersion("2.7.0", 8)).toBe("aidlc 2.7.0 (State Version 8)");
   });
@@ -330,32 +319,14 @@ describe("buildFindings", () => {
     expect(findings.every((finding) => finding.severity === "advisory")).toBe(true);
   });
 
-  it("reports stages upstream added and removed, and the pinned count", () => {
+  it("reports stages upstream added and removed", () => {
     const findings = buildFindings(
       { ...UPSTREAM, stages: ["intent-capture", "test-design", "test-review"] },
       WORKSPACE,
     );
-    expect(ids(findings)).toEqual(
-      expect.arrayContaining(["stages-added", "stages-removed", "data-lint-stage-count"]),
-    );
+    expect(ids(findings)).toEqual(expect.arrayContaining(["stages-added", "stages-removed"]));
     const added = findings.find((finding) => finding.id === "stages-added");
     expect(added?.detail).toContain("test-design");
-  });
-
-  it("leaves the pinned count alone when a rename keeps it correct", () => {
-    const findings = buildFindings(
-      { ...UPSTREAM, stages: ["intent-capture", "test-design"] },
-      { ...WORKSPACE, dataLintStageCount: 2 },
-    );
-    expect(ids(findings)).not.toContain("data-lint-stage-count");
-  });
-
-  it("skips the count finding when the assertion could not be read", () => {
-    const findings = buildFindings(
-      { ...UPSTREAM, stages: ["intent-capture"] },
-      { ...WORKSPACE, dataLintStageCount: null },
-    );
-    expect(ids(findings)).not.toContain("data-lint-stage-count");
   });
 
   it("reports agents upstream added and removed", () => {

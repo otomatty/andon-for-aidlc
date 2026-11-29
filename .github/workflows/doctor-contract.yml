@@ -71,24 +71,18 @@ jobs:
             packages/shared-types/src/
             packages/official-docs/src/changelog.ts
             packages/official-docs/src/diff-report.ts
-            packages/official-docs/src/index-file.ts
-            packages/official-docs/src/markdown.ts
-            packages/official-docs/src/retrieval-build.ts
-            packages/official-docs/src/retrieval-markdown.ts
-            packages/official-docs/src/retrieval-types.ts
             packages/official-docs/src/roots.ts
             packages/official-docs/src/types.ts
             packages/vscode-extension/data/doctor-compatibility.json
             packages/vscode-extension/src/doctor-messages-ja.ts
             packages/vscode-extension/src/doctor-output.ts
             packages/vscode-extension/tests/fixtures/doctor/
-            scripts/build-artifact-map.ts
-            scripts/build-docs-index.ts
             scripts/capture-doctor-fixtures.ts
             scripts/check-bundled-shells.ts
             scripts/check-doctor-candidate.ts
             scripts/doctor-evidence.ts
-            scripts/sync-official-docs.ts
+            scripts/lib/portable-paths.ts
+            scripts/lib/workflows-pin.ts
             scripts/sync-workflows-shell.ts
             scripts/workflows-shell-overrides.json
             scripts/shell-patches.ts

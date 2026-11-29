@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { checkCandidate } from "./check-doctor-candidate.ts";
-import { readFrom, workflowsTarget } from "./check-workflows-compatibility.ts";
+import { readFrom, workflowsTarget } from "./lib/workflows-pin.ts";
 import {
   DOCTOR_FIXTURES,
   DOCTOR_REGISTRY,
