@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   compareReleaseIds,
+  harnessArgFor,
+  harnessIdFromArg,
   isPreviewRelease,
   isReleaseId,
   parseReleaseId,
-} from "../src/version/release-id.ts";
+} from "@andon/shared-types";
 
 const order = (left: string, right: string): number => {
   const a = parseReleaseId(left);
@@ -45,5 +47,23 @@ describe("release ids", () => {
     expect(order("2.11.2-preview.20261021.1", "2.11.2-preview.20261020.9")).toBe(1);
     expect(order("2.11.2-preview.20261020.2", "2.11.2-preview.20261020.10")).toBe(-1);
     expect(order("2.11.1", "2.11.1")).toBe(0);
+  });
+});
+
+describe("Kiro harness names in native CLI arguments", () => {
+  it.each([
+    ["unknown", "kiro", "kiro", "kiro-v2"],
+    ["2.11.3", "kiro", "kiro", "kiro-v2"],
+    ["2.11.4-preview.20261105.1", "kiro", "kiro", "kiro-v2"],
+    ["2.11.4-preview.20261106.1", "kiro-v2", "kiro-ide", "kiro"],
+    ["2.11.4", "kiro-v2", "kiro-ide", "kiro"],
+    ["2.11.5", "kiro-v2", "kiro-ide", "kiro"],
+  ])("uses the names understood by %s", (version, v2Arg, kiroId, kiroV2Id) => {
+    expect(["kiro", "kiro-ide", "claude"].map((id) => harnessArgFor(id, version))).toEqual(
+      [v2Arg, "kiro-ide", "claude"],
+    );
+    expect(
+      ["kiro", "kiro-v2", "kiro-ide", "claude"].map((arg) => harnessIdFromArg(arg, version)),
+    ).toEqual([kiroId, kiroV2Id, "kiro-ide", "claude"]);
   });
 });

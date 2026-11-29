@@ -1,5 +1,33 @@
+import { compareReleaseIds, parseReleaseId } from "./release-id.ts";
+
 /** The tested release installed by every Guide installation/update entry point. */
 export const WORKFLOWS_TARGET_VERSION = "2.11.5";
+
+// The first upstream preview containing the rename (awslabs/aidlc-workflows#2924).
+const KIRO_HARNESS_RENAME = parseReleaseId("2.11.4-preview.20261106.1");
+
+function usesRenamedKiroHarnesses(engineVersion: string): boolean {
+  const version = parseReleaseId(engineVersion);
+  return (
+    version !== null &&
+    KIRO_HARNESS_RENAME !== null &&
+    compareReleaseIds(version, KIRO_HARNESS_RENAME) >= 0
+  );
+}
+
+/** Convert a persisted id to an argument for the engine that will parse it. */
+export function harnessArgFor(id: string, engineVersion: string): string {
+  return id === "kiro" && usesRenamedKiroHarnesses(engineVersion) ? "kiro-v2" : id;
+}
+
+/** Read the harness name printed in an engine's human-readable diagnostics. */
+export function harnessIdFromArg(name: string, engineVersion: string): string {
+  if (usesRenamedKiroHarnesses(engineVersion)) {
+    if (name === "kiro-v2") return "kiro";
+    if (name === "kiro") return "kiro-ide";
+  }
+  return name;
+}
 
 export type WorkflowsManagementState = {
   target: string;
@@ -110,7 +138,7 @@ export function versionGateRollbackCommands(
 ): string[] {
   return [
     `aidlc config --pin ${target} --yes`,
-    ...harnesses.map((harness) => `aidlc config --harness ${harness} --yes`),
+    ...harnesses.map((harness) => `aidlc config --harness ${harnessArgFor(harness, target)} --yes`),
   ];
 }
 
@@ -164,6 +192,12 @@ export function versionGateRollbackGuide(gate: VersionGate): VersionGateRollback
       return {
         heading,
         lines: [
+          // Top-level config parses arguments in the invoked CLI, even after pinning.
+          ...(gate.tools.some((tool) => tool.id === "kiro")
+            ? [
+                `まず、aidlc version で、この PC の既定の CLI が ${gate.target} であることを確認してください。別のバージョンが表示された場合は、aidlc use ${gate.target} で切り替えてください。`,
+              ]
+            : []),
           rollback.commands.length > 1
             ? `プロジェクトのフォルダーで次のコマンドを順に実行すると、固定バージョンを ${gate.target} に戻し、各ツールのファイルを ${gate.target} にそろえます。`
             : `プロジェクトのフォルダーで次のコマンドを実行すると、固定バージョンを ${gate.target} に戻します。その後、セットアップを開いてください。`,

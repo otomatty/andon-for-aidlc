@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { canonicalPathSync } from "@andon/core-utils";
 import { gitDirectories } from "../git-worktree.ts";
-import { isReleaseId } from "./release-id.ts";
+import { isReleaseId } from "@andon/shared-types";
 
 /**
  * Read-only view of the machine's native aidlc install. Writing it (install,

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { versionGateRollbackGuide } from "@andon/shared-types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inspectVersionGate } from "../src/version/gate.ts";
 
@@ -21,7 +22,11 @@ function write(rel: string, text: string): void {
 }
 
 /** A native-install harness tree stamped with `version`. */
-function nativeTool(dir: ".claude" | ".cursor" | ".aidlc", distribution: string, version: string) {
+function nativeTool(
+  dir: ".claude" | ".cursor" | ".aidlc" | ".kiro",
+  distribution: string,
+  version: string,
+) {
   write(
     path.join(dir, "tools", "data", "aidlc-stamp.json"),
     JSON.stringify({ schemaVersion: 1, frameworkVersion: version, distribution }),
@@ -323,6 +328,27 @@ describe("inspectVersionGate", () => {
         kind: "commands",
         commands: [`aidlc config --pin ${TARGET} --yes`],
       });
+    });
+
+    it.each([
+      ["2.11.3", "kiro", "Kiro CLI (V2)", "kiro"],
+      ["2.11.5", "kiro", "Kiro CLI (V2)", "kiro-v2"],
+      ["2.11.3", "kiro-ide", "Kiro", "kiro-ide"],
+      ["2.11.5", "kiro-ide", "Kiro", "kiro-ide"],
+    ])("offers rollback to %s for %s", (target, id, label, arg) => {
+      nativeTool(".kiro", id, "2.12.0");
+      const gate = inspectVersionGate(root, target, { readEngine: engine("2.12.0") });
+      expect(gate.tools).toEqual([{ id, label, version: "2.12.0" }]);
+      expect(gate.rollback).toEqual({
+        kind: "commands",
+        commands: [
+          `aidlc config --pin ${target} --yes`,
+          `aidlc config --harness ${arg} --yes`,
+        ],
+      });
+      if (id === "kiro") {
+        expect(versionGateRollbackGuide(gate)?.lines[0]).toContain(`aidlc use ${target}`);
+      }
     });
 
     it("names newer files a stopped install left instead of offering the pin", () => {

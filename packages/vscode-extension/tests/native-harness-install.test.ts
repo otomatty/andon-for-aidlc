@@ -494,6 +494,48 @@ describe("native harness installation", () => {
     expect(existsSync(priorCandidate)).toBe(false);
   });
 
+  it("uses each Kiro candidate's engine version and the persisted runtime directory", async () => {
+    const root = await fixture();
+    await existingClaude(root);
+    const current = { ...install, version: "2.11.5", executable: "/runtime/versions/2.11.5/aidlc" };
+    const prior = { ...install, version: "2.11.3", executable: "/runtime/versions/2.11.3/aidlc" };
+    mocks.priorVersion.mockReturnValue(prior.version);
+    mocks.retained.mockReturnValue(prior);
+    const { configureNative } =
+      await vi.importActual<typeof import("../src/native-setup.ts")>("../src/native-setup.ts");
+    mocks.configure
+      .mockImplementationOnce(configureNative)
+      .mockImplementationOnce(configureNative);
+    const runner = vi.fn<SetupRunner>().mockImplementation(async (_command, args) => ({
+      code: 0,
+      stdout: args.includes("--dry-run")
+        ? JSON.stringify({
+            data: { distribution: "kiro", planToken: "plan", notes: ["Candidate note"] },
+          })
+        : "{}",
+      stderr: "",
+    }));
+    const log = vi.fn();
+    await configureNativeHarness(current, root, "kiro", log, runner, { previewOnly: true });
+    const currentSource = path.join(path.dirname(current.executable), "runtime", "kiro");
+    const priorSource = path.join(path.dirname(prior.executable), "runtime", "kiro");
+    const configs = runner.mock.calls.filter(([, args]) => args[0] === "config");
+    expect(
+      configs.map(([command, args]) => [
+        command,
+        args[args.indexOf("--harness") + 1],
+        args[args.indexOf("--from") + 1],
+      ]),
+    ).toEqual([
+      [current.executable, "kiro-v2", currentSource],
+      [current.executable, "kiro-v2", currentSource],
+      [prior.executable, "kiro", priorSource],
+      [prior.executable, "kiro", priorSource],
+    ]);
+    expect(log).toHaveBeenCalledWith("設定候補 2.11.5 | aidlc config --dry-run の注記: Candidate note");
+    expect(log).toHaveBeenCalledWith("設定候補 2.11.3 | aidlc config --dry-run の注記: Candidate note");
+  });
+
   it("preserves the project when a needed prior runtime is unavailable", async () => {
     const root = await fixture();
     await existingClaude(root);

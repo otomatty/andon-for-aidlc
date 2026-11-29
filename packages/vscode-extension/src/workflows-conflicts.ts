@@ -1,3 +1,4 @@
+import { harnessIdFromArg } from "@andon/shared-types";
 import { HARNESS_LABELS, type HarnessId } from "./harness-detect.ts";
 
 /** What upstream `aidlc config` refused, as the update screen sorts it. */
@@ -44,11 +45,17 @@ export type UpdateProblem = {
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-const harnessId = (value: string | undefined): HarnessId | undefined =>
-  value !== undefined && Object.hasOwn(HARNESS_LABELS, value) ? (value as HarnessId) : undefined;
+function harnessId(value: string | undefined, engineVersion?: string): HarnessId | undefined {
+  if (value === undefined) return undefined;
+  const id = engineVersion === undefined ? value : harnessIdFromArg(value, engineVersion);
+  return Object.hasOwn(HARNESS_LABELS, id) ? (id as HarnessId) : undefined;
+}
 
 /** Read one upstream conflict detail; unknown details stay `other` with their own words. */
-export function classifyConflict(detail: string): {
+export function classifyConflict(
+  detail: string,
+  engineVersion?: string,
+): {
   kind: ProblemKind;
   guidance: string;
   related?: HarnessId;
@@ -83,7 +90,7 @@ export function classifyConflict(detail: string): {
     };
   const shared = /^shared block is owned by (\S+) from a different release/.exec(detail);
   if (shared) {
-    const related = harnessId(shared[1]);
+    const related = harnessId(shared[1], engineVersion);
     return {
       kind: "shared-release",
       guidance: `${label(related, shared[1] ?? "別のツール")} と共有する部分が、別のバージョンのまま残っています。`,
@@ -92,7 +99,7 @@ export function classifyConflict(detail: string): {
   }
   const copy = /^(\S+) is missing its shipped block copy/.exec(detail);
   if (copy) {
-    const related = harnessId(copy[1]);
+    const related = harnessId(copy[1], engineVersion);
     return {
       kind: "block-copy",
       guidance: `${label(related, copy[1] ?? "別のツール")} の設定に、共有する部分の元になるファイルがありません。`,
@@ -144,7 +151,11 @@ export function classifyConflict(detail: string): {
 }
 
 /** Preserve the native failure's structured actions, including on nonzero exit. */
-export function configProblems(stdout: string, harness: HarnessId): UpdateProblem[] {
+export function configProblems(
+  stdout: string,
+  harness: HarnessId,
+  engineVersion: string,
+): UpdateProblem[] {
   let value: unknown;
   try {
     value = JSON.parse(stdout);
@@ -169,7 +180,7 @@ export function configProblems(stdout: string, harness: HarnessId): UpdateProble
         harness,
         path: action.path,
         detail: action.detail,
-        ...classifyConflict(action.detail),
+        ...classifyConflict(action.detail, engineVersion),
         ...(remediation ? { remediation } : {}),
       },
     ];

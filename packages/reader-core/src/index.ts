@@ -364,7 +364,7 @@ export {
   isReleaseId,
   parseReleaseId,
   type ReleaseId,
-} from "./version/release-id.ts";
+} from "@andon/shared-types";
 export {
   type DetectedHarness,
   detectHarnesses,

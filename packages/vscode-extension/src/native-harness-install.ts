@@ -293,15 +293,22 @@ export async function configureNativeHarness(
       }
     }
     log("公式の設定を一時フォルダーで生成しています…");
-    await configureNative(release, candidate, harness, () => {}, selectedRunner, {
-      sourceRoot:
-        release === install && options.sourceRoot
-          ? options.sourceRoot
-          : path.join(path.dirname(release.executable), "runtime", harness),
-      ...(options.signal ? { signal: options.signal } : {}),
-      ...(options.isCurrent ? { isCurrent: options.isCurrent } : {}),
-      ...(options.mcp ? { mcp: options.mcp } : {}),
-    });
+    await configureNative(
+      release,
+      candidate,
+      harness,
+      (line) => log(`設定候補 ${release.version} | ${line}`),
+      selectedRunner,
+      {
+        sourceRoot:
+          release === install && options.sourceRoot
+            ? options.sourceRoot
+            : path.join(path.dirname(release.executable), "runtime", harness),
+        ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.isCurrent ? { isCurrent: options.isCurrent } : {}),
+        ...(options.mcp ? { mcp: options.mcp } : {}),
+      },
+    );
     checkCurrent();
     await applyCandidatePlugins(release, candidate, harness, plugins, selectedRunner, options);
     checkCurrent();

@@ -28,6 +28,8 @@ export type {
 } from "./effectiveness.ts";
 
 export {
+  harnessArgFor,
+  harnessIdFromArg,
   VERSION_GATE_ACTIONS,
   type VersionGate,
   type VersionGateAction,
@@ -40,6 +42,14 @@ export {
   WORKFLOWS_TARGET_VERSION,
   type WorkflowsManagementState,
 } from "./workflows-management.ts";
+
+export {
+  compareReleaseIds,
+  isPreviewRelease,
+  isReleaseId,
+  parseReleaseId,
+  type ReleaseId,
+} from "./release-id.ts";
 
 export {
   activeSpotlight,

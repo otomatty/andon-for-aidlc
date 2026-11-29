@@ -54,10 +54,12 @@ const conflict = (
   file = ".claude/CLAUDE.md",
   detail = "locally modified or unowned",
   harness: HarnessId = "claude",
+  engineVersion = "2.11.3",
 ) =>
   configProblems(
     JSON.stringify({ data: { actions: [{ action: "conflict", path: file, detail }] } }),
     harness,
+    engineVersion,
   );
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -112,7 +114,7 @@ describe("update conflict diagnostics", () => {
       "{}",
       '{"data":{"actions":[null,{"action":"conflict","path":3}]}}',
     ])
-      expect(configProblems(data, "claude")).toEqual([]);
+      expect(configProblems(data, "claude", "2.11.3")).toEqual([]);
     expect(conflict(".mcp.json", "unknown")[0]?.kind).toBe("other");
   });
   it.each([
@@ -148,6 +150,17 @@ describe("update conflict diagnostics", () => {
       ),
     ).toMatchObject({ kind: "shared-release", related: "copilot" });
     expect(classifyConflict("ghost is missing its shipped block copy").related).toBeUndefined();
+  });
+
+  it.each([
+    ["2.11.5", "kiro-v2 is missing its shipped block copy", "kiro", "Kiro CLI (V2)"],
+    ["2.11.5", "shared block is owned by kiro from a different release", "kiro-ide", "Kiro"],
+    ["2.11.3", "shared block is owned by kiro from a different release", "kiro", "Kiro CLI (V2)"],
+    ["2.11.3", "shared block is owned by kiro-ide from a different release", "kiro-ide", "Kiro"],
+  ])("reads %s conflict detail %j", (version, detail, related, label) => {
+    const [problem] = conflict("AGENTS.md", detail, "claude", version);
+    expect(problem?.related).toBe(related);
+    expect(problem?.guidance.startsWith(`${label} `)).toBe(true);
   });
 });
 
