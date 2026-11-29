@@ -59,7 +59,7 @@ interface RuntimeStage {
   completed_at: string | null;    // ISO from STAGE_COMPLETED; null when pending OR when `instances` is present
   agent: string | null;           // lead_agent; null when `instances` is present
   memory_path: string;            // <record>/<phase>/<stage>/memory.md (parent stage path even on instance-bearing rows)
-  memory_entries: number | null;  // null = no memory.md file OR `instances` is present; else parseMemoryHeadings.total
+  memory_entries: number | null;  // null = no memory.md file OR `instances` is present; else parseMemoryHeadings.total (a per-Unit stage: every Unit's construction/<unit>/<stage>/memory.md plus this path's)
   memory_breakdown: {             // null when memory_entries is null
     interpretations: number;
     deviations: number;
@@ -176,11 +176,13 @@ units:
 2. **監査の存在ガード** — 意図の `audit/` シャードがまだ存在しない場合は終了します。
 3. **ハートビート** — 診断ツールによる無応答フック検知のため、
    `<record>/.aidlc-engine/hooks-health/rebuild-stage-graph.last` を書き込みます。
-4. **末尾 3 ブロックの読み取り**: アクティブな意図のすべての `audit/` シャードを 1 つの
-   バッファに統合し、それを `\n---\n` で分割して、最後の 3 エントリを取得します。
+4. **末尾 3 ブロックの読み取り**: アクティブな意図について、コマンドが書くすべての行が入るこのクローン自身の `audit/` シャードを読みます。
+   `\n---\n` で分割して、最後の 3 エントリを取得します。
 5. **イベントクラスフィルター**: 次のパターンを
    `**Event**: (GATE_APPROVED|STAGE_STARTED|STAGE_AWAITING_APPROVAL|AUDIT_MERGED|UNIT_MERGED|WORKFLOW_COMPLETED)`
-   3 ブロックのいずれかと照合します。一致しなければ終了します。
+   3 ブロックのいずれかと照合します。記録にまだ `runtime-graph.json` がないときはその意図の全シャード、
+   別のクローンのシャードが `runtime-graph.json` より新しいときはそのシャードとも照合します
+   （プルで届いたチームメンバーの遷移を一度だけコンパイルします）。一致しなければ終了します。
 6. **ディスパッチ** — `aidlc engine runtime compile ...`。
 
 `WORKFLOW_COMPLETED` が遷移セットに含まれるため、最終ステージの承認でコンパイルが
@@ -477,6 +479,6 @@ Kiro CLI、Kiro IDE、opencode のアダプターは、各自のシェルのツ�
   データプレーンの分離です。[プレーンアーキテクチャ](02-plane-architecture.md)を参照してください。
 - **コンパイルを起動するライフサイクル** — 監査出力がコンパイルフックを駆動する、
   ワークフロー / フェーズ / ステージの遷移です。[状態機械](12-state-machine.md)を参照してください。
-- **このグラフの派生元となる監査ログ** — 131イベントの分類と出力元レジストリです。
+- **このグラフの派生元となる監査ログ** — 134 イベントの分類と出力元レジストリです。
   [状態機械](12-state-machine.md)およびユーザーガイドの
   [状態と監査証跡](../guide/10-state-and-audit.md)を参照してください。
