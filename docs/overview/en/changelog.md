@@ -6,6 +6,8 @@ Release dates, improvements, fixes and upgrade notes from the bundled upstream C
 
 | Version | Date |
 | --- | --- |
+| [2.11.5](releases/2.11.5.md) | 2026-11-25 |
+| [2.11.4](releases/2.11.4.md) | 2026-11-13 |
 | [2.11.3](releases/2.11.3.md) | 2026-11-04 |
 | [2.11.2](releases/2.11.2.md) | 2026-10-28 |
 | [2.11.1](releases/2.11.1.md) | 2026-10-20 |
