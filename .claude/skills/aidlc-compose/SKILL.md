@@ -21,11 +21,12 @@ conductor runs the same forwarding loop as `/aidlc`.
 
 ## Steps
 
-1. Forward the user's `$ARGUMENTS` into the engine with the leading
-   `compose` verb (pass `--report <path>` / `--new-scope` through as-is):
+1. Run the engine's first command, which carries none of the person's words: AI-DLC
+   reads what they typed after this command, `--report <path>` and `--new-scope`
+   included, from its own record:
 
    ```bash
-   bun .claude/tools/aidlc-orchestrate.ts next compose $ARGUMENTS
+   bun .claude/tools/aidlc-orchestrate.ts next --entry compose
    ```
 
 2. Act on the directive exactly as the `aidlc` skill's forwarding loop

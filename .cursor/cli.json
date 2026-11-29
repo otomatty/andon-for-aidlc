@@ -8,7 +8,6 @@
       "Shell(bun:.cursor/tools/aidlc.ts --doctor)",
       "Shell(bun:.cursor/tools/aidlc.ts --doctor --verbose)",
       "Shell(bun:.cursor/tools/aidlc.ts --version)",
-      "Shell(bun:.cursor/tools/aidlc.ts status)",
       "Shell(bun:.cursor/tools/aidlc.ts --status)",
       "Shell(bun:.cursor/tools/aidlc.ts config --help)",
       "Shell(bun:.cursor/tools/aidlc.ts config --show)",

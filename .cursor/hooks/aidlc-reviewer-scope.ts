@@ -35,7 +35,7 @@
 //
 // Reviewer read-scope enforcement fails open when its dispatch evidence is
 // unavailable: no record, a stale record (mtime beyond
-// REVIEWER_DISPATCH_TTL_MS - janitored like the compose marker), malformed
+// REVIEWER_DISPATCH_TTL_MS, and janitored), malformed
 // stdin or record JSON, an unknown tool, a non-reviewer agent, or any throw
 // allows the call. AIDLC_DISABLE_REVIEWER_SCOPE_HOOK=1 disables that read-scope
 // check. Claimed-checkout Unit ownership is evaluated first and remains
@@ -61,7 +61,9 @@ import {
   isoTimestamp,
   recordHookDrop,
   readActiveDirectiveMarker,
+  readRecordedSourceCheckouts,
   readStateFile,
+  recordedCheckoutAt,
   readUnitScopeStamp,
   resolveProjectFlag,
   resolveProjectDirFromHook,
@@ -73,7 +75,12 @@ import {
   validSessionId,
 } from "../tools/aidlc-lib.ts";
 import { scopeStampLanded } from "../tools/aidlc-unit-landing.ts";
-import { writeTargets } from "./review-freeze-command.ts";
+import {
+  RG_SHORT_VALUE_OPTIONS,
+  RG_VALUE_OPTIONS,
+  shellPatchTargets,
+  writeTargets,
+} from "./review-freeze-command.ts";
 
 const HOOK_NAME = "reviewer-scope";
 
@@ -116,6 +123,10 @@ export interface ScopeVerdict {
 export interface ScopeContext {
   recordRoot?: string;
   cwd?: string;
+  /** The folders of the checkouts the work records for its review (`intent
+   *  add-checkout`). The reviewer read scope passes them; the claimed-checkout
+   *  write bound does not. */
+  checkouts?: readonly string[];
 }
 
 // Glob metacharacters. A sibling segment carrying any of these spans units
@@ -260,6 +271,10 @@ interface PreparedScope {
   constructionRoot?: string;
   unitRoot?: string;
   bases: string[];
+  checkoutRoots: string[];
+  // bases[0] is the folder the hook tracks for the tool (the payload's cwd), which
+  // judgeCommandText moves at a cd.
+  toolDirFirst: boolean;
 }
 
 function normalizeForCompare(p: string): string {
@@ -317,6 +332,8 @@ function prepareScope(
     constructionRoot: constructionRoot ? normalizeForCompare(constructionRoot) : undefined,
     unitRoot: unitRoot ? normalizeForCompare(unitRoot) : undefined,
     bases,
+    checkoutRoots: (context?.checkouts ?? []).map((root) => normalizeForCompare(resolve(root))),
+    toolDirFirst: cwd !== undefined,
   };
 }
 
@@ -343,6 +360,33 @@ function judgeLexicalPath(text: string, scope: PreparedScope): ScopeVerdict | nu
   return null;
 }
 
+// As typed, a folder from the first wildcard on that is, or that a shell may
+// expand to, ".." (a brace piece "..", or a dot-led pattern such as ".*"):
+// resolving the path would fold it away before the cut below could see it.
+function climbsAfterWildcard(text: string): boolean {
+  const comps = toPosix(text).split("/");
+  const wild = comps.findIndex((comp) => WILDCARD_RE.test(comp));
+  return wild !== -1 && comps.slice(wild).some((comp) =>
+    comp.split(/[{},]/).some((piece) => piece === ".." || (piece.startsWith(".") && WILDCARD_RE.test(piece))));
+}
+
+// Read from the folder the hook tracks for the tool, a path in a checkout the
+// work records for its review is that checkout's file, so its readings from the
+// record and the Unit's folder are not judged: from the Unit's folder
+// "../shop-web/app.js" would read as a Unit named shop-web. The path is cut at
+// its first wildcard folder, and opens only when that lies neither in nor above
+// the record's construction/ folder and nothing from the wildcard on climbs.
+function readsRecordedCheckout(text: string, scope: PreparedScope, bases: readonly string[]): boolean {
+  const construction = scope.constructionRoot;
+  if (!scope.toolDirFirst || construction === undefined || scope.checkoutRoots.length === 0) return false;
+  if (climbsAfterWildcard(text)) return false;
+  const comps = normalizeForCompare(resolvePathStrings(text, bases)[0]).split("/");
+  const wild = comps.findIndex((comp) => WILDCARD_RE.test(comp));
+  const path = (wild === -1 ? comps : comps.slice(0, wild)).join("/");
+  if (containsPath(construction, path) || containsPath(path, construction)) return false;
+  return scope.checkoutRoots.some((root) => containsPath(root, path));
+}
+
 function judgeResolvedPath(
   text: string,
   mode: "target" | "search-root",
@@ -350,6 +394,7 @@ function judgeResolvedPath(
   bases: readonly string[] = scope.bases,
 ): ScopeVerdict | null {
   if (scope.constructionRoot === undefined) return null;
+  if (readsRecordedCheckout(text, scope, bases)) return null;
 
   for (const path of normalizeResolved(text, bases)) {
     if (containsPath(scope.constructionRoot, path)) {
@@ -503,15 +548,6 @@ const GREP_VALUE_OPTIONS = new Set([
   "--file", "--group-separator", "--include", "--include-dir", "--label",
   "--max-count", "--regexp",
 ]);
-const RG_VALUE_OPTIONS = new Set([
-  "--after-context", "--before-context", "--color", "--colors", "--context",
-  "--context-separator", "--dfa-size-limit", "--encoding", "--engine",
-  "--field-context-separator", "--field-match-separator", "--file", "--generate",
-  "--glob", "--hostname-bin", "--hyperlink-format", "--iglob", "--ignore-file",
-  "--max-columns", "--max-count", "--max-depth", "--max-filesize", "--path-separator",
-  "--pre", "--pre-glob", "--regex-size-limit", "--regexp", "--replace", "--sort",
-  "--sortr", "--threads", "--type", "--type-add", "--type-clear", "--type-not",
-]);
 
 // Parse options before deciding which positional word is a content pattern.
 // With -e/-f (even after an operand), every positional word names a file.
@@ -532,7 +568,7 @@ function searchArguments(words: ShellWord[], ripgrep: boolean): {
   let stdinPatterns = false;
   let optionsEnded = false;
   const valueOptions = ripgrep ? RG_VALUE_OPTIONS : GREP_VALUE_OPTIONS;
-  const shortValueOptions = ripgrep ? "ABCEMdefgjmrtT" : "ABCDdefm";
+  const shortValueOptions = ripgrep ? RG_SHORT_VALUE_OPTIONS : "ABCDdefm";
   const option = (name: string, value: string) => {
     if (name === "-e" || name === "--regexp") {
       patternSupplied = true;
@@ -980,9 +1016,19 @@ async function checkScope(input: string, projectDir: string, outside: boolean, b
       };
       // A shell call that writes nothing (a read, a listing, a search) is the
       // checkout owner's own: only a command that writes is held to this Unit.
-      const writes = toolName !== "Bash" || writeTargets("Bash", toolInput, context.cwd).length > 0;
-      if (writes) {
-        scopedVerdict = evaluateReviewerScope(toolName, toolInput, { unit: unitScope.unit, exempt: [] }, context);
+      // A line whose every write is a patch's file is judged by those files,
+      // never by the patch's text, which may name another Unit's folder.
+      const written = toolName === "Bash" ? writeTargets("Bash", toolInput, context.cwd) : [];
+      const command = typeof toolInput?.command === "string" ? toolInput.command : "";
+      const patched = toolName === "Bash" ? shellPatchTargets(command, context.cwd) : [];
+      const scope = { unit: unitScope.unit, exempt: [] };
+      if (patched.length > 0 && written.every((target) => patched.includes(target))) {
+        for (const file of patched) {
+          scopedVerdict = evaluateReviewerScope("Write", { file_path: file }, scope, context);
+          if (scopedVerdict.block) break;
+        }
+      } else if (toolName !== "Bash" || written.length > 0) {
+        scopedVerdict = evaluateReviewerScope(toolName, toolInput, scope, context);
       }
     } catch (e) {
       recordHookDrop(projectDir, HOOK_NAME, errorMessage(e));
@@ -1068,7 +1114,7 @@ async function checkScope(input: string, projectDir: string, outside: boolean, b
     if (ageMs > REVIEWER_DISPATCH_TTL_MS) {
       // Orphaned record (a session crashed between dispatch and verdict):
       // ignore it and best-effort janitor it so a stale window cannot keep
-      // refusing sibling access indefinitely. Mirrors the compose marker.
+      // refusing sibling access indefinitely.
       try {
         unlinkSync(recordPath);
       } catch {
@@ -1109,12 +1155,26 @@ async function checkScope(input: string, projectDir: string, outside: boolean, b
     agentType.length > 0 ? agentType === dispatch.reviewer : scopedRegistration;
   if (!isDispatchedReviewer) return 0;
 
+  // Each recorded checkout's real folder, and its path as typed while that
+  // still leads to it (a checkout named through a link). Read outside the
+  // matcher's fail-open: a record that cannot be read opens no checkout.
+  let checkouts: string[] = [];
+  try {
+    checkouts = readRecordedSourceCheckouts(projectDir).flatMap((entry) => {
+      const typed = resolve(projectDir, entry.path);
+      return recordedCheckoutAt(typed, [entry]) === null ? [entry.real] : [entry.real, typed];
+    });
+  } catch {
+    // No checkout opened: the read scope as it is without one.
+  }
+
   let verdict: ScopeVerdict;
   try {
     const cwdField = (parsed as { cwd?: unknown }).cwd;
     verdict = evaluateReviewerScope(toolName, toolInput, dispatch, {
       recordRoot: dirname(dirname(recordPath)),
       cwd: typeof cwdField === "string" && cwdField.length > 0 ? cwdField : projectDir,
+      checkouts,
     });
   } catch (e) {
     recordHookDrop(projectDir, HOOK_NAME, errorMessage(e));

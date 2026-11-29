@@ -1,17 +1,17 @@
 {
   ".cursor/hooks/aidlc-cursor-adapter.ts": {
-    "upstreamSha256": "3f5c037420fc4dc9f574104fc6dca898af852cae3367198ad7107afb0db935c9",
-    "workspaceSha256": "4f829760cdadd69f13d799671565df75f7c71e699447f7597646b433fdeb6b7d",
+    "upstreamSha256": "d6e570a0403a5f51c452a776fe3d33c692530b76d94068866c171b47a67fb3f5",
+    "workspaceSha256": "3ec95f26bf55eb413de64a49760d28a3082c23ea55cb26d8acd30f18b11042a5",
     "reason": "Repository-owned Cursor adapter patch; covered by .cursor/hooks/aidlc-cursor-adapter.test.ts"
   },
   ".claude/tools/aidlc-audit.ts": {
-    "upstreamSha256": "d8b6145eecf303bd877c0e62b03b6b75c534f97784a7d12b1bcd98124fdb0725",
-    "workspaceSha256": "ee495371f56c210a3b2737835afaf53c58291fb139660df1e61c722feee0d0e2",
+    "upstreamSha256": "27ae9cbe47b596cb7d98a8a1fa4eebae109cbc47d37d9411d3d8693239735055",
+    "workspaceSha256": "51164f2cfe9f15049e6a61532e80e1c0b3d16d9126a53ad805630c69aaa6c1d0",
     "reason": "On Windows an O_APPEND write without an explicit position overwrote the audit shard head; append at the end instead"
   },
   ".cursor/tools/aidlc-audit.ts": {
-    "upstreamSha256": "d8b6145eecf303bd877c0e62b03b6b75c534f97784a7d12b1bcd98124fdb0725",
-    "workspaceSha256": "ee495371f56c210a3b2737835afaf53c58291fb139660df1e61c722feee0d0e2",
+    "upstreamSha256": "27ae9cbe47b596cb7d98a8a1fa4eebae109cbc47d37d9411d3d8693239735055",
+    "workspaceSha256": "51164f2cfe9f15049e6a61532e80e1c0b3d16d9126a53ad805630c69aaa6c1d0",
     "reason": "Same Windows audit append fix as the .claude twin"
   }
 }

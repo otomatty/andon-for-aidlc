@@ -43,18 +43,18 @@ no standalone meaning.
 
    Print the tool's output and stop. This does not advance a stage; run
    `/aidlc` afterwards to continue. When only a scope was supplied, create
-   nothing: run step 3's command, which carries the scope, and act on what it
+   nothing: run step 3's command (AI-DLC reads the scope from what they typed) and act on what it
    returns as step 3 describes.
 
 3. **The user described the work but gave no `--scope`** (even when the
    description starts with a scope name, as in `feature flags for billing`):
-   do not create it on a scope they have not seen. Pass the arguments to the engine as new
-   work; it proposes the plan that fits the description (for example `bugfix`
+   do not create it on a scope they have not seen. Run the engine's first command, which carries none of the person's words: AI-DLC reads what they typed after
+   this command from its own record as new work; it proposes the plan that fits the description (for example `bugfix`
    for a described bug) or offers to compose one, and asks the user to choose.
    Work already in progress is left as it is:
 
    ```bash
-   bun .claude/tools/aidlc-orchestrate.ts next --new-intent $ARGUMENTS
+   bun .claude/tools/aidlc-orchestrate.ts next --entry --new-intent
    ```
 
    Before acting on each directive, read
