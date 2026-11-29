@@ -251,6 +251,7 @@ export const DOCTOR_DATA_INPUTS: readonly string[] = [
   "bun.lock",
   "docs/official-docs.manifest.json",
   "scripts/workflows-shell-overrides.json",
+  "scripts/shell-patches/",
   DOCTOR_REGISTRY,
   `${DOCTOR_FIXTURES}/`,
   ...HARNESSES.map((harness) => `${harness.localRel}/`),

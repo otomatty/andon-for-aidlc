@@ -91,6 +91,8 @@ jobs:
             scripts/sync-official-docs.ts
             scripts/sync-workflows-shell.ts
             scripts/workflows-shell-overrides.json
+            scripts/shell-patches.ts
+            scripts/shell-patches/
         run: |
           set -euo pipefail
           decide() {

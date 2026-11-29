@@ -106,7 +106,10 @@ jq '.version="0.2.1"' packages/vscode-extension/package.json > tmp && mv tmp pac
 
 英語本文と `CHANGELOG.md` は公式 SHA から取り込みます。全版の履歴は `docs/overview/en/changelog.md`、版別の記録は `docs/overview/en/releases/<version>.md` です。原文が変わった日本語ページには更新待ちの印が付きます。日本語訳、bridge-map の説明、リポジトリ独自の `release-highlights.md` は差分を読んで更新してください。
 
-両シェルは上流の `scripts/package.ts` で生成します。リポジトリ所有の scope、検証スキル、テスト、ローカル設定、Cursor のインストール記録は同期対象外です。Cursor adapter、計画承認ガード、監査ログ追記のパッチは [workflows-shell-overrides.json](../../scripts/workflows-shell-overrides.json) に元のファイルと修正版のハッシュを記録しています。両方が一致する間は同期後に修正版を戻します。上流の元ファイルが変わったときは自動再適用せず、PR で見直します。
+両シェルは上流の `scripts/package.ts` で生成します。リポジトリ所有の scope、検証スキル、テスト、ローカル設定、Cursor のインストール記録は同期対象外です。[scripts/shell-patches/](../../scripts/shell-patches/) の統合 diff を上流ファイルに適用し、[workflows-shell-overrides.json](../../scripts/workflows-shell-overrides.json) の `hashes` を再生成します。手元で `sync-workflows-shell.ts` を実行した場合も同じです。ハンクの位置が一意に決まらない場合は同期を止め、パッチ名・対象・ハンクを表示します。自動同期の実行結果はジョブのサマリーと、候補ができた場合は PR 本文に載ります。
+
+パッチを更新するときは、対象リリースの上流ファイルと修正版から統合 diff を作り直し、同期を再実行します。
+上流が同じ修正を取り込んだら、パッチファイルを削除して表の `patches` から登録を外し、同期で不要になったハッシュを削除します。
 
 ### 互換性チェック（docs 以外の追随）
 

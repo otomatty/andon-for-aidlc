@@ -2,19 +2,26 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { hash } from "./doctor-evidence.ts";
+import { readShellOverrides, shellHash, shellPatchFile } from "./shell-patches.ts";
 import { HARNESSES, planShellSync, walkShellFiles } from "./sync-workflows-shell.ts";
 
-export type ShellOverride = { upstreamSha256: string; workspaceSha256: string; reason: string };
-export const shellHash = (file: string) => hash(readFileSync(file, "utf8").replace(/\r\n/g, "\n"));
-export function readShellOverrides(root: string): Record<string, ShellOverride> {
-  return JSON.parse(
-    readFileSync(path.join(root, "scripts/workflows-shell-overrides.json"), "utf8"),
-  );
-}
 export function checkBundledShells(root: string, upstream: string): string[] {
-  const overrides = readShellOverrides(root);
+  const { patches, hashes } = readShellOverrides(root);
   const errors: string[] = [];
+  const targets = new Set(Object.values(patches).flatMap(Object.keys));
+  for (const file of Object.keys(patches)) {
+    try {
+      shellPatchFile(root, file);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  for (const target of targets) {
+    if (!Object.hasOwn(hashes, target)) errors.push(`shell patch target has no hashes: ${target}`);
+  }
+  for (const file of Object.keys(hashes)) {
+    if (!targets.has(file)) errors.push(`shell override hashes have no patch target: ${file}`);
+  }
   const seen = new Set<string>();
   for (const harness of HARNESSES) {
     const from = path.join(upstream, harness.upstreamRel);
@@ -26,13 +33,13 @@ export function checkBundledShells(root: string, upstream: string): string[] {
     );
     for (const file of [...plan.writes, ...plan.deletes]) {
       const relative = `${harness.localRel}/${file}`;
-      const override = overrides[relative];
+      const override = targets.has(relative) ? hashes[relative] : undefined;
       if (override && !plan.deletes.includes(file)) {
         seen.add(relative);
         try {
           if (
-            shellHash(path.join(from, file)) === override.upstreamSha256 &&
-            shellHash(path.join(root, relative)) === override.workspaceSha256
+            shellHash(readFileSync(path.join(from, file), "utf8")) === override.upstreamSha256 &&
+            shellHash(readFileSync(path.join(root, relative), "utf8")) === override.workspaceSha256
           )
             continue;
         } catch {
@@ -42,7 +49,7 @@ export function checkBundledShells(root: string, upstream: string): string[] {
       errors.push(`bundled shell differs from official release: ${relative}`);
     }
   }
-  for (const file of Object.keys(overrides))
+  for (const file of targets)
     if (!seen.has(file)) errors.push(`shell override is missing or no longer required: ${file}`);
   return errors;
 }
@@ -54,7 +61,7 @@ if (import.meta.main) {
   console.log(
     errors.length
       ? errors.join("\n")
-      : "bundled shells match the official source, including the reviewed Cursor override",
+      : "bundled shells match the official source, including the registered local patches",
   );
   process.exitCode = errors.length ? 1 : 0;
 }

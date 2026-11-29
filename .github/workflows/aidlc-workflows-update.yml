@@ -122,6 +122,17 @@ jobs:
         run: |
           set -euo pipefail
           bun scripts/prepare-workflows-update.ts logs/doctor-upstream logs/doctor-captures 2>&1 | tee logs/prepare-report.txt
+      - name: Report shell patch results
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        run: |
+          if [ -f logs/prepare-report.txt ]; then
+            printf '### ローカルパッチの適用結果\n\n' >> "$GITHUB_STEP_SUMMARY"
+            sed -nE 's/^(Error: )?shell_patch=/- /p' logs/prepare-report.txt >> "$GITHUB_STEP_SUMMARY"
+            if grep -qE '^(Error: )?shell_patch=failed ' logs/prepare-report.txt; then
+              exit 1
+            fi
+          fi
       - name: Run the complete local quality gate
         id: gate
         continue-on-error: true
@@ -142,13 +153,18 @@ jobs:
           set -euo pipefail
           mkdir -p logs/publish
           git reset --mixed HEAD
-          git add -- .claude .cursor docs README.md AGENTS.md packages/docs-bridge/data packages/shared-types/src/workflows-management.ts packages/vscode-extension/data/doctor-compatibility.json packages/vscode-extension/tests/fixtures/doctor/captured
+          git add -- .claude .cursor docs README.md AGENTS.md scripts/workflows-shell-overrides.json packages/docs-bridge/data packages/shared-types/src/workflows-management.ts packages/vscode-extension/data/doctor-compatibility.json packages/vscode-extension/tests/fixtures/doctor/captured
           if git diff --cached --quiet; then echo changed=false >> "$GITHUB_OUTPUT"; exit 0; fi
           git diff --cached --binary > logs/publish/candidate.patch
           {
             printf 'aidlc-workflows %s (%s) の更新候補です。\n\n' "$VERSION" "$SHA"
             printf -- '- Doctor の 3 OS 採取: %s\n- 候補の準備: %s\n- bun run check: %s\n\n' "$CAPTURE" "$PREPARE" "$GATE"
-            printf '未対応の診断・依存変更・日本語訳・Cursor のローカル変更を確認してください。失敗時の採取物とレポートは同期実行の artifacts にあります。\n\n'
+            printf '### ローカルパッチの適用結果\n\n'
+            if [ -f logs/prepare-report.txt ]; then
+              sed -nE 's/^(Error: )?shell_patch=/- /p' logs/prepare-report.txt
+            fi
+            printf '\n'
+            printf '未対応の診断・依存変更・日本語訳を確認してください。失敗時の採取物とレポートは同期実行の artifacts にあります。\n\n'
             printf 'Draft を解除して通常の PR 検査を実行し、必要なチェックがすべて成功したことを確認してください。release:skip は互換性検査を免除しません。\n'
           } > logs/publish/pr-body.md
           echo changed=true >> "$GITHUB_OUTPUT"
@@ -195,7 +211,7 @@ jobs:
                 | .cursor/skills/verify-andon \
                 | .cursor/skills/verify-andon/*) exit 1 ;;
               */settings.local.json) exit 1 ;;
-              .claude/*|.cursor/*|docs/*/en/*|docs/*/ja/*|docs/official-docs.*.json|docs/reviews/*|README.md|AGENTS.md|packages/docs-bridge/data/*.json|packages/shared-types/src/workflows-management.ts|packages/vscode-extension/data/doctor-compatibility.json|packages/vscode-extension/tests/fixtures/doctor/captured/*) ;;
+              .claude/*|.cursor/*|docs/*/en/*|docs/*/ja/*|docs/official-docs.*.json|docs/reviews/*|README.md|AGENTS.md|scripts/workflows-shell-overrides.json|packages/docs-bridge/data/*.json|packages/shared-types/src/workflows-management.ts|packages/vscode-extension/data/doctor-compatibility.json|packages/vscode-extension/tests/fixtures/doctor/captured/*) ;;
               *) echo "Refused candidate path: $file"; exit 1 ;;
             esac
           done < "$RUNNER_TEMP/patch-paths"
@@ -215,6 +231,7 @@ jobs:
             docs
             README.md
             AGENTS.md
+            scripts/workflows-shell-overrides.json
             packages/docs-bridge/data
             packages/shared-types/src/workflows-management.ts
             packages/vscode-extension/data/doctor-compatibility.json

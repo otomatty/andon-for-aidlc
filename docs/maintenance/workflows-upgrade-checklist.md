@@ -10,7 +10,7 @@ AI は版上げの調査・実装前にこのファイルを読み、確認し�
 - ソース・設定変更の実ファイル監視から画面通知・キャッシュ更新までを検証する。再計算中の接続と、古い非同期結果による判定の復活も確認する。
 - Unit DAGの解析は上流の受理形式と照合する。引用符付きのname・kind・depends_on、配列／ブロック形式、古いruntime cacheがある場合を回帰確認する。
 - 監査の一部／全体を読めない場合は旧形式の判定も保留する。Intent設定の照合は保存済みdirNameを優先し、旧形式だけslugとUUID末尾で照合する。同名の別Intentを混同しないことを確認する。
-- docs・`.claude/`・`.cursor/` を同じ対象へ同期し、ローカルパッチを確認する。READMEの全版表記、AGENTSの宣言、docs-bridgeの版・説明本文・テスト、独自の `release-highlights.md` は手動確認する。bridge-map更新後に `bun run build:artifact-map`、文書・訳文更新後に `bun run build:docs-index` を実行する。
+- docs・`.claude/`・`.cursor/` を同じ対象へ同期し、自動適用されたローカルパッチと生成されたハッシュを確認する。適用に失敗した場合は、表示されたハンクを見直す。READMEの全版表記、AGENTSの宣言、docs-bridgeの版・説明本文・テスト、独自の `release-highlights.md` は手動確認する。bridge-map更新後に `bun run build:artifact-map`、文書・訳文更新後に `bun run build:docs-index` を実行する。
 - 日本語は対象版の英語本文全体と照合し、過去から残る「翻訳の更新待ち」と日本語未作成のページも棚卸しする。見出し・表の行順・コード・識別子・リンクを確認し、反映後に注記を外す。見出しリンクは実際の日本語見出しのslugへ合わせる。新しい上流訳を再利用するときも、対象版より後の機能を混入させない。人間の確認を表す `official-docs.translations.json` の承認ハッシュは、AIの照合だけで記録しない。
 - 変更箇所の回帰テスト、`bun run check`、`bun run package:extension`、VSIXの動作確認を行う。拡張の `package.json` の版は手動変更せず、既存のリリースラベル規約に従う。
 

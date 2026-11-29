@@ -27,6 +27,7 @@ function fixture() {
     execFileSync("git", ["-c", "core.autocrlf=false", ...args], {
       cwd: root,
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
         GIT_CONFIG_NOSYSTEM: "1",
@@ -45,6 +46,7 @@ function fixture() {
     ".cursor/placeholder",
     "README.md",
     "AGENTS.md",
+    "scripts/workflows-shell-overrides.json",
     "packages/shared-types/src/workflows-management.ts",
     "packages/vscode-extension/data/doctor-compatibility.json",
     "packages/vscode-extension/tests/fixtures/doctor/captured/placeholder.txt",
@@ -79,6 +81,9 @@ describe("docs sync PR staging", () => {
     write("docs/official-docs.index.json", "{}\n");
     write("docs/reviews/sync.md");
     write("packages/docs-bridge/data/artifact-map.json", '{"updated":true}\n');
+    write("scripts/workflows-shell-overrides.json", '{"hashes":{"updated":true}}\n');
+    write("scripts/shell-patches/reviewed.patch");
+    write("scripts/shell-patches.ts");
     write("bun.lock");
     write("coverage/report.json");
     write("packages/unrelated/output.ts");
@@ -91,10 +96,20 @@ describe("docs sync PR staging", () => {
         "docs/official-docs.manifest.json",
         "docs/reviews/sync.md",
         "packages/docs-bridge/data/artifact-map.json",
+        "scripts/workflows-shell-overrides.json",
       ]),
     );
-    for (const unrelated of ["bun.lock", "coverage/report.json", "packages/unrelated/output.ts"])
+    for (const unrelated of [
+      "bun.lock",
+      "coverage/report.json",
+      "packages/unrelated/output.ts",
+      "scripts/shell-patches/reviewed.patch",
+      "scripts/shell-patches.ts",
+    ])
       expect(staged).not.toContain(unrelated);
     expect(git("show", ":packages/docs-bridge/data/artifact-map.json")).toBe('{"updated":true}');
+    expect(git("show", ":scripts/workflows-shell-overrides.json")).toBe(
+      '{"hashes":{"updated":true}}',
+    );
   });
 });

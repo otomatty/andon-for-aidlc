@@ -29,17 +29,22 @@ function fixture() {
   );
   write(path.join(upstream, "dist/cursor", adapter), "official\n");
   write(path.join(workspace, adapter), "reviewed patch\n");
+  const patch = "scripts/shell-patches/adapter.patch";
   write(
-    path.join(workspace, "scripts/workflows-shell-overrides.json"),
-    JSON.stringify({
-      [adapter]: {
-        upstreamSha256: hash("official\n"),
-        workspaceSha256: hash("reviewed patch\n"),
-        reason: "test patch",
-      },
-    }),
+    path.join(workspace, patch),
+    "--- a/source\n+++ b/source\n@@ -1 +1 @@\n-official\n+reviewed patch\n",
   );
-  return { workspace, upstream, write, adapter };
+  const hashes: Record<string, { upstreamSha256: string; workspaceSha256: string }> = {
+    [adapter]: {
+      upstreamSha256: hash("official\n"),
+      workspaceSha256: hash("reviewed patch\n"),
+    },
+  };
+  const table = { patches: { "adapter.patch": { [adapter]: "test patch" } }, hashes };
+  const writeTable = () =>
+    write(path.join(workspace, "scripts/workflows-shell-overrides.json"), JSON.stringify(table));
+  writeTable();
+  return { workspace, upstream, write, adapter, patch, table, writeTable };
 }
 describe("official shell parity", () => {
   it("accepts only the reviewed source and local patch pair", () => {
@@ -58,5 +63,25 @@ describe("official shell parity", () => {
     const errors = checkBundledShells(f.workspace, f.upstream);
     expect(errors).toContain(`bundled shell differs from official release: ${f.adapter}`);
     expect(errors).toContain(`bundled shell differs from official release: ${file}`);
+  });
+  it("requires every registered patch file", () => {
+    const f = fixture();
+    rmSync(path.join(f.workspace, f.patch));
+    expect(checkBundledShells(f.workspace, f.upstream)).toContain(
+      "shell patch file is missing or not a regular file: adapter.patch",
+    );
+  });
+
+  it("requires exactly the registered targets in the generated hashes", () => {
+    const f = fixture();
+    f.table.hashes[".claude/old.ts"] = f.table.hashes[f.adapter]!;
+    delete f.table.hashes[f.adapter];
+    f.writeTable();
+    expect(checkBundledShells(f.workspace, f.upstream)).toEqual(
+      expect.arrayContaining([
+        `shell patch target has no hashes: ${f.adapter}`,
+        "shell override hashes have no patch target: .claude/old.ts",
+      ]),
+    );
   });
 });
