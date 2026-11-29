@@ -5309,7 +5309,764 @@
         "core/tools/data/ars-priors.json": "b975661a2a7c5b4650e2426a35692b6231acd971efcb01a55195be869cd56fad",
         "core/tools/data/model-rates.json": "61ce6b92ac75a61afeb727929a8ddff057fd8841973532e4e70fcc7f2c0b4f81"
       },
-      "captures": []
+      "captures": [
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "analysis-warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "0a2237cdcfa0d16ef501d9acca9f0026309ef348bea7393a64e8d1e3609565cc"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-copy-claude-analysis-warning.stdout.txt",
+            "sha256": "02a15ccd09a1338edb6b770164f75d0df476f97174a11a1ed04b8768dac2db78"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-copy-claude-analysis-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-copy-claude-analysis-warning.expected.json",
+            "sha256": "ead2fd7d70922ec8d4bc1db772e881ba7310188ab60afed2b2ff711cce8d06e5"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "bun-path",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "0a2237cdcfa0d16ef501d9acca9f0026309ef348bea7393a64e8d1e3609565cc"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-copy-claude-bun-path.stdout.txt",
+            "sha256": "e3cad6444aa1404f02da9704ca4db5b22db3cf0fe9d842e68cee5bfbce4f1aef"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-copy-claude-bun-path.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-copy-claude-bun-path.expected.json",
+            "sha256": "4d0e6b43840d6acde2a12d1decbc3764c642eea8bd5199d034554f1779102f06"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "failed",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "0a2237cdcfa0d16ef501d9acca9f0026309ef348bea7393a64e8d1e3609565cc"
+          },
+          "code": 1,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-copy-claude-failed.stdout.txt",
+            "sha256": "ed8be3e674d3a39107f9d5f44beb97d8beff9cca30ee4da675e969769e9b6627"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-copy-claude-failed.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-copy-claude-failed.expected.json",
+            "sha256": "65d8c9e87905bdd01d5fda1077fe790078f7c389dfac31ec5042f1f06ca227cc"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "healthy",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "0a2237cdcfa0d16ef501d9acca9f0026309ef348bea7393a64e8d1e3609565cc"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-copy-claude-healthy.stdout.txt",
+            "sha256": "5b8214fe18c0abf8eb9fcb931bf163fc444d3372325edf7a0a072e3164caa00c"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-copy-claude-healthy.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-copy-claude-healthy.expected.json",
+            "sha256": "f421118a8e91a505c0fbabb3a8b2a832b6230d838c4238bb9fa6a2bc584f9f68"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "0a2237cdcfa0d16ef501d9acca9f0026309ef348bea7393a64e8d1e3609565cc"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-copy-claude-warning.stdout.txt",
+            "sha256": "12819538d4f83bcf55fd4174ea05152f2a0cf3082371f17e94b37bc9b19f54c2"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-copy-claude-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-copy-claude-warning.expected.json",
+            "sha256": "eeedb53949c6e986cc74afc02c4e0f048582edf00d991b2eaafd9117a46f5a14"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "copy",
+          "harness": "kiro",
+          "scenario": "kiro-provider",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".kiro/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "0a2237cdcfa0d16ef501d9acca9f0026309ef348bea7393a64e8d1e3609565cc"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-copy-kiro-kiro-provider.stdout.txt",
+            "sha256": "250b06b7cff94a187338a3c0e7fe20362d9548cc46852c154a68d743beab8c21"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-copy-kiro-kiro-provider.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-copy-kiro-kiro-provider.expected.json",
+            "sha256": "7029e925bc575393e35c0f9f762a7898d619a622f884155b4c2cdb50ee0263e0"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "failed",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "ad7b27e1cb6a23badf646bb38120bcd970b0b1b3bef8130b3ce687b17041d3c5"
+          },
+          "code": 1,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-native-claude-failed.stdout.txt",
+            "sha256": "fb460308c04735eb06ce6edcfa58e4d5c7dc3de2518770ee8d9f9952cb300cfe"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-native-claude-failed.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-native-claude-failed.expected.json",
+            "sha256": "73c8ae04e5c0dbb2227892a14fd05e728f65d70eb3d4090607d1f83093dc1c09"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "healthy",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "ad7b27e1cb6a23badf646bb38120bcd970b0b1b3bef8130b3ce687b17041d3c5"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-native-claude-healthy.stdout.txt",
+            "sha256": "5388042a2fa57c6c68f44f92a7484943258b40cdd1fd649dbe539d1762308570"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-native-claude-healthy.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-native-claude-healthy.expected.json",
+            "sha256": "615218455609f64ca265d72e175bf72f27cd5a7fbb31b7191b916b7cd03c187e"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "darwin",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "ad7b27e1cb6a23badf646bb38120bcd970b0b1b3bef8130b3ce687b17041d3c5"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/darwin-native-claude-warning.stdout.txt",
+            "sha256": "de8c6859963d799f6b5e3bbb2f2d588359f175a5384c1e6cdc61125b32e86292"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/darwin-native-claude-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/darwin-native-claude-warning.expected.json",
+            "sha256": "aafc6de72007644fbf68a23b2c0a00afb5c26ce4efd088825a59b4a015708e6e"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "analysis-warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/linux-copy-claude-analysis-warning.stdout.txt",
+            "sha256": "02a15ccd09a1338edb6b770164f75d0df476f97174a11a1ed04b8768dac2db78"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-copy-claude-analysis-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-copy-claude-analysis-warning.expected.json",
+            "sha256": "ead2fd7d70922ec8d4bc1db772e881ba7310188ab60afed2b2ff711cce8d06e5"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "bun-path",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/linux-copy-claude-bun-path.stdout.txt",
+            "sha256": "e3cad6444aa1404f02da9704ca4db5b22db3cf0fe9d842e68cee5bfbce4f1aef"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-copy-claude-bun-path.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-copy-claude-bun-path.expected.json",
+            "sha256": "4d0e6b43840d6acde2a12d1decbc3764c642eea8bd5199d034554f1779102f06"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "failed",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235"
+          },
+          "code": 1,
+          "stdout": {
+            "path": "captured/2.11.5/linux-copy-claude-failed.stdout.txt",
+            "sha256": "ed8be3e674d3a39107f9d5f44beb97d8beff9cca30ee4da675e969769e9b6627"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-copy-claude-failed.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-copy-claude-failed.expected.json",
+            "sha256": "65d8c9e87905bdd01d5fda1077fe790078f7c389dfac31ec5042f1f06ca227cc"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "healthy",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/linux-copy-claude-healthy.stdout.txt",
+            "sha256": "5b8214fe18c0abf8eb9fcb931bf163fc444d3372325edf7a0a072e3164caa00c"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-copy-claude-healthy.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-copy-claude-healthy.expected.json",
+            "sha256": "f421118a8e91a505c0fbabb3a8b2a832b6230d838c4238bb9fa6a2bc584f9f68"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/linux-copy-claude-warning.stdout.txt",
+            "sha256": "12819538d4f83bcf55fd4174ea05152f2a0cf3082371f17e94b37bc9b19f54c2"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-copy-claude-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-copy-claude-warning.expected.json",
+            "sha256": "eeedb53949c6e986cc74afc02c4e0f048582edf00d991b2eaafd9117a46f5a14"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "copy",
+          "harness": "kiro",
+          "scenario": "kiro-provider",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".kiro/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/linux-copy-kiro-kiro-provider.stdout.txt",
+            "sha256": "250b06b7cff94a187338a3c0e7fe20362d9548cc46852c154a68d743beab8c21"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-copy-kiro-kiro-provider.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-copy-kiro-kiro-provider.expected.json",
+            "sha256": "7029e925bc575393e35c0f9f762a7898d619a622f884155b4c2cdb50ee0263e0"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "failed",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "d81e4511290a5b0d94143da73633abe17abe4e1d9654f82d81a8c516c087a439"
+          },
+          "code": 1,
+          "stdout": {
+            "path": "captured/2.11.5/linux-native-claude-failed.stdout.txt",
+            "sha256": "fb460308c04735eb06ce6edcfa58e4d5c7dc3de2518770ee8d9f9952cb300cfe"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-native-claude-failed.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-native-claude-failed.expected.json",
+            "sha256": "73c8ae04e5c0dbb2227892a14fd05e728f65d70eb3d4090607d1f83093dc1c09"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "healthy",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "d81e4511290a5b0d94143da73633abe17abe4e1d9654f82d81a8c516c087a439"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/linux-native-claude-healthy.stdout.txt",
+            "sha256": "5388042a2fa57c6c68f44f92a7484943258b40cdd1fd649dbe539d1762308570"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-native-claude-healthy.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-native-claude-healthy.expected.json",
+            "sha256": "615218455609f64ca265d72e175bf72f27cd5a7fbb31b7191b916b7cd03c187e"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "linux",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "d81e4511290a5b0d94143da73633abe17abe4e1d9654f82d81a8c516c087a439"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/linux-native-claude-warning.stdout.txt",
+            "sha256": "de8c6859963d799f6b5e3bbb2f2d588359f175a5384c1e6cdc61125b32e86292"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/linux-native-claude-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/linux-native-claude-warning.expected.json",
+            "sha256": "aafc6de72007644fbf68a23b2c0a00afb5c26ce4efd088825a59b4a015708e6e"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "analysis-warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "cb1d8e6564e655e49d30cead359750a1cbbd12f42651caa4b62244d7bd93c244"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/win32-copy-claude-analysis-warning.stdout.txt",
+            "sha256": "48198e44e3063e2019b11a375d21189d3fef5d9868128885f6390626b2da7d2e"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-copy-claude-analysis-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-copy-claude-analysis-warning.expected.json",
+            "sha256": "eba6b5636e0d1b5a527ea265cd924a43de8144b590ed66a63bd2d3bb3d3ba061"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "bun-path",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "cb1d8e6564e655e49d30cead359750a1cbbd12f42651caa4b62244d7bd93c244"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/win32-copy-claude-bun-path.stdout.txt",
+            "sha256": "fa07357ad71fbf7fcf655e1a9d2cdfa5a51de9bffa196a92c2aa80b1ff36c1a1"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-copy-claude-bun-path.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-copy-claude-bun-path.expected.json",
+            "sha256": "23ee1837e4b1fc8226b674bb41e5ab6d3527c74fec7aed9ecc6073948d893c1a"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "failed",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "cb1d8e6564e655e49d30cead359750a1cbbd12f42651caa4b62244d7bd93c244"
+          },
+          "code": 1,
+          "stdout": {
+            "path": "captured/2.11.5/win32-copy-claude-failed.stdout.txt",
+            "sha256": "3e9931b9930be56d9e84dfaae5b04684094a3209c48de9c70dde849a1a5351b3"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-copy-claude-failed.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-copy-claude-failed.expected.json",
+            "sha256": "608fc322165ae61cccb8e7d1d7b49795859f0f54c33c3f80c673aafd771e5532"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "healthy",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "cb1d8e6564e655e49d30cead359750a1cbbd12f42651caa4b62244d7bd93c244"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/win32-copy-claude-healthy.stdout.txt",
+            "sha256": "21bed66a6c802863d277753b791b2c04aa1568fb599c26231bab6d783cb5535f"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-copy-claude-healthy.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-copy-claude-healthy.expected.json",
+            "sha256": "a4ffd87c8bd7c079b76a31d07a26535c55f2fe9ed36db481c3688c967366324b"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "copy",
+          "harness": "claude",
+          "scenario": "warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".claude/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "cb1d8e6564e655e49d30cead359750a1cbbd12f42651caa4b62244d7bd93c244"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/win32-copy-claude-warning.stdout.txt",
+            "sha256": "4c283c1036e847c23950d24274be5d62e44e964d47a46648689c55bc40a72229"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-copy-claude-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-copy-claude-warning.expected.json",
+            "sha256": "e11927784ee76ee37327d4ed3bb523d6e682d5c8d8ac686ca7c5d8a609d94cb4"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "copy",
+          "harness": "kiro",
+          "scenario": "kiro-provider",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["bun", ".kiro/tools/aidlc.ts", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "1.4.4",
+            "sha256": "cb1d8e6564e655e49d30cead359750a1cbbd12f42651caa4b62244d7bd93c244"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/win32-copy-kiro-kiro-provider.stdout.txt",
+            "sha256": "1e5090ea81fc4fff66fa8d99e7ca587fefb80202ef233f5f733cd000ffdf740d"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-copy-kiro-kiro-provider.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-copy-kiro-kiro-provider.expected.json",
+            "sha256": "f4477779c0b2415074d5e8903619dd0429e6ef8833d5054439c23a8f66ae130c"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "failed",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "eab3722af50280ddd62c82231ea5676eb8e8d0f098e6c3173283e6e39ee890f9"
+          },
+          "code": 1,
+          "stdout": {
+            "path": "captured/2.11.5/win32-native-claude-failed.stdout.txt",
+            "sha256": "d58b0c9449eb35d404d3fd39073a353165b20124eceb2f5f2bcf9d5823e8059f"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-native-claude-failed.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-native-claude-failed.expected.json",
+            "sha256": "1cf45d32d8b37b3080534ad4c3e1792b227442e425bcea22df64ff29fa317d1c"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "healthy",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "eab3722af50280ddd62c82231ea5676eb8e8d0f098e6c3173283e6e39ee890f9"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/win32-native-claude-healthy.stdout.txt",
+            "sha256": "d7a14020f70fa598625b6d4f971d57c847de15ca4dd6425314d494d1ba615fc9"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-native-claude-healthy.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-native-claude-healthy.expected.json",
+            "sha256": "fcec36c3ae494f7e1ad04dd5c06bf8e6d5ae2f7f748873011c1e89623acb43b7"
+          }
+        },
+        {
+          "kind": "process",
+          "platform": "win32",
+          "channel": "native",
+          "harness": "claude",
+          "scenario": "warning",
+          "version": "2.11.5",
+          "upstreamSha": "30d674ed196c7051222130ce344bf513c82eff2b",
+          "generatorVersion": 1,
+          "command": ["aidlc", "doctor", "--verbose", "--no-color"],
+          "runtime": {
+            "version": "aidlc 2.11.5 (runtime 2.11.5)",
+            "sha256": "eab3722af50280ddd62c82231ea5676eb8e8d0f098e6c3173283e6e39ee890f9"
+          },
+          "code": 0,
+          "stdout": {
+            "path": "captured/2.11.5/win32-native-claude-warning.stdout.txt",
+            "sha256": "3099eaac6e2bd531ff0f51b5dcb18b426918b8e4c5e6d09547142df7afbe7dc7"
+          },
+          "stderr": {
+            "path": "captured/2.11.5/win32-native-claude-warning.stderr.txt",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "expected": {
+            "path": "captured/2.11.5/win32-native-claude-warning.expected.json",
+            "sha256": "3d5e0db0db0a958f34b696e11d8679ced7439a5ef506b7a9a069cb4ae8df34be"
+          }
+        }
+      ]
     }
   }
 }
