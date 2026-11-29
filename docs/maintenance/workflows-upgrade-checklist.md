@@ -23,6 +23,30 @@ AI は版上げの調査・実装前にこのファイルを読み、確認し�
 - [x] docs / shell の同期を `aidlc-workflows-update.yml` に統合。書き込み権限は PR 公開ジョブだけに限定し、検査結果と採取物を保存。
 - [ ] GitHub の required checks を有効化。テンプレートは更新済み。専用 Release App の variable / secret が未登録のため、既存リリースを止めないよう適用を保留。設定後に main 上で統合同期の初回実行と保護ルールの有効性を確認する。
 
+v2.11.5 対応作業（2026-11-29）:
+
+対象は公式 v2.11.5、タグが指すコミット `30d674ed196c7051222130ce344bf513c82eff2b`。比較元は manifest の公式 v2.11.3 `a8721be3631e6a254cf524ea57e5932aa56b4149`。公式タグの独立 checkout から配布物を生成した。drift は版を揃える前が blocking 0 / findings 5、作業後が blocking 0 / findings 0 / `drift=false`。State Version 8・基本 33 ステージ・14 エージェントは維持。
+
+- [x] シェル同期: 446 ファイルを書いた（Claude 223、Cursor 223。上書き 370、削除 0、維持 14）。audit の Windows 追記修正と Cursor adapter の PR #43 パッチを再適用し、管理ブロックを更新した。パッチの自動再適用を導入し、再同期で対象 3 ファイルと 6 個のハッシュの一致を確認。公式ソースとの照合も通過。
+- [x] 版表記を 2.11.5 に揃え、`stamp:workflows-pin` で一括更新できるようにした。`--check` が up to date となり、`.aidlc-version` の不一致を互換性ゲートが検出することを確認した。
+- [x] Doctor: 採取時の分析警告の二重計上、ネイティブ版の初回コミット、Kiro コピー版の stamp を修正した。レポート先の案内行を解析し、文言変更 15 項目・新規診断 15 項目・コピー版の対処文 9 件に対応した。Linux のコピー版 6 ケースで未訳・未解析 0。
+- [x] Doctor: 2.11.5 の契約（`core/tools` 133 ファイルの指紋、83 変化・18 新規）と 3 OS × 9 ケースの採取物を登録した（CI 実行 46217634961、`7932f8b`）。全体 check の互換性ゲートを通過。
+- [x] reader: Unit の作業を保つジャンプ、スキップ済みステージ付きの差し戻し、取り消されたターン、Unit の観察日誌、linked worktree のカーソルと pin、既知モデルの一覧に対応。reader-core / api-core は 65 ファイル・1,478 件成功。
+- [x] Kiro の導入・更新・復帰の引数と表示名をエンジンの版に合わせ、`aidlc config` の終了コード 5 の案内を実装した。作業ブランチの全体 check が成功し、公式バイナリでの両ハーネスの stamp 照合は実装エンジンから報告を受けた。
+- [x] bridge-map の 12 ステージと Units Generation の入力、agent-map のデリバリー・開発担当、`infra` の 15 ステージの説明を更新した。索引と成果物 map を再生成し、成果物表の行順 71/71 一致を確認した。
+- [x] 英語の変更 62 ページと新規 4 ページを同期した。英語が変わったページの日本語を照合・更新した（日本語のない `overview/changelog.md` を除く）。Kiro の統合ガイド、2 リリース分の更新履歴と改善点ガイド、独自ページ、更新情報を揃えた。
+- [x] 同梱プラグインの検査が同期直後の未追跡ファイルを含むようにした。旧 `install.ts` を削除し、VSIX に含まれないことを確認した。
+- [x] `hono` と `@hono/node-server` の override を更新して `bun audit` の 7 件を解消した。全体 check（280 ファイル・5,089 件成功・1 件 skip）と VSIX 生成・内容照合（720 ファイル、11.01 MB）が成功。
+- [ ] 承認後の成果物補正（`STAGE_OUTPUT_AMENDED`）と `Review Kept` のレビュー判定への反映。
+- [ ] `copiedAuditBlocks` のうち同期ツールが写した監査 shard の競合コピーの集約。競合マーカーを含む `intents.json` の扱いも継続課題。
+- [ ] 上流との差が残る strict のソース鮮度、Validation Basis の Markdown 表の扱い、プラグインの Unit ステージの判定。
+- [ ] 既存不具合の対応。`/api/preflight?text=` のスコープ推定、`electActive` のアーカイブ済み記録と状態ファイルのないローカルカーソルの扱い、Kiro だけのプロジェクトの導入判定。
+- [ ] 設計レビューの継続課題。監査 shard 読み取りの共通化、上流との適合テスト、ハーネス表の共通化、Doctor の診断文字列比較とレジストリ・採取物の整理、残る版比較の統一、大きいモジュールとスクリプトの整理。pin の一本化は設計判断として保留。
+- [ ] 実拡張ホストでの操作（VS Code / Cursor のセットアップ、バージョン確認画面、更新後のプロジェクト更新、Kiro の導入と更新）。
+- [ ] 変更後の同期ワークフローと Doctor 登録の新しい入力を main 上で実行する。`--accept-dependency-review` を使う実際の登録も確認する（単体テストは実施済み）。
+
+実施内容は[2.11.5 更新記録](../reviews/workflows-2.11.5-update.md)。
+
 v2.11.3 対応作業（2026-11-05）:
 
 対象は公式 v2.11.3、タグが指すコミット `a8721be3631e6a254cf524ea57e5932aa56b4149`。比較元は manifest の公式 v2.11.2 `10a9bc9d85395a601de2624cf5bdd35292c10db4`。公式タグの独立 checkout から配布物を生成し、drift は blocking 0 / findings 5。State Version 8・基本33ステージ・14エージェントは維持。
