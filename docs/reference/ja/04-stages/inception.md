@@ -139,7 +139,7 @@ Reverse Engineering は、brownfield プロジェクト向けに既存コード�
 
 ### Approval Gate
 
-標準の 2 択ゲート: **Approve** / **Request Changes**。ステージファイルは Approve に「Requirements Analysis へ進む」とラベルを付けていますが、エンジンは計画が実行する次のステージへ回します。Practices Discovery を含むスコープでは、それが Practices Discovery です。
+標準の 2 択ゲート: **Approve** / **Request Changes**。
 
 ### Notes
 
@@ -181,7 +181,7 @@ Practices Discovery は、AI-DLC で二軸設定モデルの両行へ書く唯�
 リード成果物 4 つとスポーク寄与 3 つを `<record>/inception/practices-discovery/` へ書きます:
 
 - `team-practices.md` -- 記述的、チームの声の散文。`team.md` の見出しに揃えた 5 節: Way of Working、Walking Skeleton、Testing Posture、Deployment、Code Style。Testing Posture は構造化した `Methodology: tdd|bdd|atdd|test-after|custom` と `Ordering: ...` の箇条を運び、カバレッジ／ツール／スコープの注記は追加の散文のままです。Methodology の値はこの 5 つのいずれかだけで、理由は別の `Methodology evidence:` の箇条に書きます。Code Generation が読めない値ではゲートは開きません。`practices-promote` は、理由付きで与えられた値（「test-after (because ...)」）を、`team.md` へ書く前に素の値とその箇条へ分けます。2 つ目の方法論に触れる理由は混在を表すので `custom` であり、その値が分けられることは決してありません。
-- `discovered-rules.md` -- 是正的、エージェント向け。2 節: Mandated（`ALWAYS …` ルール）と Forbidden（`NEVER …` ルール）。
+- `discovered-rules.md` -- 是正的、エージェント向け。2 節: Mandated（`ALWAYS …` ルール）と Forbidden（`NEVER …` ルール）。ルールは 1 件につきリスト項目 1 つで、リスト項目だけがルールとして扱われます（`aidlc-state.ts` の `practicesRulesToAdd`）。ゲートには Approve で `project.md` に追加するルールが表示され、`practices-promote` は表示したルールだけを書き込みます。
 - `evidence.md` -- エージェントごとの発見要約。再実行の鮮度の跡。
 - `practices-discovery-timestamp.md` -- 実行タイムスタンプ + コミットハッシュ。
 - `contributions/aidlc-{quality,developer,devsecops}-agent.md` -- 互いに見えない各スポークからの、識別情報付き寄与 1 つ（協働者がオフのときは無し）。これらのファイルはエンジンが検査する完了証拠です。
@@ -190,6 +190,8 @@ Practices Discovery は、AI-DLC で二軸設定モデルの両行へ書く唯�
 
 - `aidlc/spaces/<active-space>/memory/team.md` -- `replaceSection` による節置換（再実行は蓄積せず、節の中身を上書き）。
 - `aidlc/spaces/<active-space>/memory/project.md` -- `appendUnderHeading` による見出し下への追記（ルールは蓄積し、日付スタンプで区別）。
+
+どちらのファイルでも、見出しがなければ先に末尾に追加します（`ensureHeading`）。そのため、`team.md` と `project.md` が 1 行から始まる `space create` で作ったスペースや、チームが手作業で短くしたファイルにも保存できます。
 
 ### Steps
 
@@ -261,10 +263,7 @@ Requirements Analysis は、利用者のインテントと、あればリバー�
    - **Scope**: 単一コンポーネント、複数コンポーネント、システム全体
    - **Complexity**: Simple、standard、complex
 
-3. **Determine Depth** -- 複雑さの評価に基づき:
-   - **Minimal**: 明確なリクエスト、狭いスコープ、よく分かった領域
-   - **Standard**: 中程度のスコープ、いくらか未知、複数ステークホルダー
-   - **Comprehensive**: 大きいスコープ、未知が多い、複雑な領域
+3. **Determine Depth**
 
 4. **Assess Current Requirements** -- 利用者入力からすでに分かっていることを抜き、整理します。明示の機能要件、含意の非機能要件、制約と仮定、ビジネス文脈と目標です。
 
@@ -278,16 +277,14 @@ Requirements Analysis は、利用者のインテントと、あればリバー�
 
    各次元の穴を特定します。Standard と Comprehensive の深さでは、ユーザーシナリオの次元を product エージェントの `corner-checklist.md` で洗います。依頼が名指しする各コンポーネントを、それが関わる端の条件（空、欠落、部分的な失敗、同じ事実の 2 つのコピーなど）と掛け合わせ、当てはまる条件はすべて `requirements.md` に、要件、理由付きの仮定、スコープ外の項目のいずれかとして入れます。端のケースが質問になるのは、エージェントが知り得ない利用者の世界の事実に依存するときだけです。Minimal の深さではチェックリストを読み込みません。
 
-6. **Generate Clarifying Questions** -- PROACTIVE: 6 次元すべてで要件が例外なく明確で完全でない限り、確認質問をいつも出します。`<record>/inception/requirements-analysis/requirements-analysis-questions.md` を `[Answer]:` タグ形式で作ります。文脈に合う質問に A–E 選択肢（Claude Code では A–D）を付けます。普通の確認質問は、最後の選択肢を必ず `X. Other (please specify)` で終わります。`[Answer]:` タグはすべて空です。
-
-   三モードの質問フローを出します: Guide Me / Edit File / Chat。
+6. **Generate Clarifying Questions** -- PROACTIVE: 6 次元すべてで要件が例外なく明確で完全でない限り、確認質問をいつも出します。`<record>/inception/requirements-analysis/requirements-analysis-questions.md` を `[Answer]:` タグ形式で作ります。文脈に合う質問に A–E 選択肢（Claude Code では A–D、Codex では A–C）を付けます。普通の確認質問は、最後の選択肢を必ず `X. Other (please specify)` で終わります。`[Answer]:` タグはすべて空です。
 
 7. **Collect and Analyze Answers** -- 質問ファイルを読み、`[Answer]:` タグがすべて埋まっていることを確認します。空があれば、未回答の質問を AskUserQuestion で出し、答えを書き戻します。部分回答のまま進んではいけません。次を走らせます:
-   - MANDATORY なあいまいさ検出: 全応答を曖昧な言い回し（"mix of"、"not sure"、"depends"、"probably"、"maybe"）でスキャン
+   - MANDATORY なあいまいさ検出: 全応答を曖昧な言い回し（"mix of"、"not sure"、"depends"）でスキャン
    - 答え同士の矛盾検査
    - 欠けた詳細の特定
 
-8. **Follow-Up Questions** -- あいまいさ、曖昧さ、矛盾が 1 つでもあれば、その問題を狙ったフォローアップ質問を作ります。進む前にあいまいさをすべて解消します。"When in doubt, ask."
+8. **Follow-Up Questions** -- あいまいさ、曖昧さ、矛盾が 1 つでもあれば、その問題を狙ったフォローアップ質問を作ります。進む前にあいまいさをすべて解消します。
 
 9. **Generate Requirements** -- `<record>/inception/requirements-analysis/requirements.md` を作り、次を含めます:
     - インテント分析 -- 利用者が達成しようとしていること（機能だけでなく目標）
@@ -381,9 +378,9 @@ User Stories は、正式な要件を、各機能の「誰が、何を、なぜ�
    - 分解の進め方の選択肢（機能、ペルソナ、ワークフロー、ドメイン領域、またはエピック）
    - ペルソナとストーリー粒度への利用者入力向け、`[Answer]:` タグ形式の埋め込み質問
 
-5. **Collect Answers** -- stage-protocol.md 第 3 節の質問フローに従い答えを集めます（対話モードの選択を出し、答えを集め、ファイルへ書き戻す）。
+5. **Collect Answers** -- stage-protocol.md 第 3 節の質問フローに従って回答を集め、ファイルへ書き戻します。
 
-6. **Analyze Answers** -- 必須の曖昧さ分析: 全応答を曖昧な言い回し（"mix of"、"not sure"、"depends"、"probably"）でスキャンします。矛盾を見ます。欠けた詳細を特定します。あいまいさが 1 つでもあればフォローアップ質問を作ります。
+6. **Analyze Answers** -- 必須の曖昧さ分析: 全応答を曖昧な言い回し（"mix of"、"not sure"、"depends"）でスキャンします。矛盾を見ます。欠けた詳細を特定します。あいまいさが 1 つでもあればフォローアップ質問を作ります。
 
 7. **Present Plan and Generate** -- ストーリー計画の要約（ペルソナ数、ストーリー数、分解の進め方）をインラインで出します。すぐ PART 2 へ進みます。利用者は完了ゲートで結合出力（計画 + 生成したストーリー）をレビューし承認します。
 
@@ -449,7 +446,7 @@ User Stories は、正式な要件を、各機能の「誰が、何を、なぜ�
 |------------------|------------------------------------------------------------------------|
 | Phase            | Inception                                                              |
 | Stage #          | 2.5                                                                    |
-| Condition        | CONDITIONAL -- execute when user-facing UI exists and rough mockups were produced in Ideation; for APIs, refine interaction diagrams |
+| Condition        | CONDITIONAL -- 利用者向け UI がある場合に実行します。API の場合はインタラクション図を詳細化します。 |
 | Lead Agent       | aidlc-design-agent                                                           |
 | Support Agents   | aidlc-product-agent (validates against stories)                              |
 | Mode             | inline                                                                 |
@@ -625,6 +622,7 @@ Units Generation は、ドメイン設計を、Construction フェーズの段�
 - ステージ 2.6 のコンポーネントカタログ（`<record>/inception/domain-design/components.md`）
 - `<record>/inception/requirements-analysis/requirements.md`
 - `<record>/inception/user-stories/stories.md`（出ていれば）
+- `<record>/inception/refined-mockups/mockups.md` と `interaction-spec.md`（出ていれば）。各画面、操作部品、コマンドを実装するユニットが必要です。
 
 ### Steps
 
@@ -681,6 +679,8 @@ Units Generation は、ドメイン設計を、Construction フェーズの段�
 - 二部構成（計画してから生成）により、ユニットを定義する前に分解戦略を利用者が承認できます。Step 4 には最終完了ゲートとは別の中間承認ゲート（Approve Plan / Revise Plan）があります。
 - 依存 DAG は 2.9 の経済的なBolt の実行順序に入ります。2.9 はリスク、価値、学習で重みづけした DAG のなかの道を選びます。
 - ストーリーマップはトレーサビリティを与えます。すべてのユーザーストーリー（ストーリーが作られない場合はすべての機能要件）は少なくとも 1 ユニットへ割り当てられ、すべてのユニットは少なくとも 1 行を持たなければなりません。
+- ストーリーがあり、その行が `library`、`spec`、`packaging` のユニットだけを指す場合は、ストーリーへの到達方法を `Reached through` 列か、1 行の `Reached through:` に示します。製品に該当箇所がすでにあれば `existing: <where>`、開発者や別システムが呼び出すなら `interface` を使います。記載がなければトレーサビリティ検査で指摘されます。
+- チーム所有の Construction が始まった後にこのステージを再実行する場合、完了済みのユニットだけを指すストーリーは、Build and Test のカバレッジ判定で受け入れ基準がすべて構築済みか決着済みである必要があります。満たさなければトレーサビリティ検査で指摘されます。
 - aidlc-delivery-agent は実現性の検証と優先の入力を出し、分解がデリバリーの視点で実用的であることを確保します。
 
 ---
@@ -826,7 +826,7 @@ Inception フェーズの成果物すべて:
 - **上流からの意図した逸脱。** 上流参照はこのステージを "Workflow Planning" と呼び、純粋なステージ選択器として扱います。この実装（"Delivery Planning" へ改名）はBolt の実行順序、チーム割り当て、リスク根拠を足します。
 - ボルト計画は確信度づくりの並びを定義します。各ボルトは定義した作業ユニット、Definition of Done、確信度の仮説を持ちます。
 - aidlc-architect-agent は、提案したBolt の実行順序がコンポーネントカタログ（`components.md`）と unit-of-work-dependency 成果物の依存を尊重することを検証します。
-- チーム割り当ては、チーム編成成果物（ステージ 1.5）があればそこから引きます。1.5 が SKIP のとき（mvp、classic、workshop）は、全ボルトを aidlc-developer-agent（AI）が実行します。
+- チーム割り当ては、チーム編成成果物（ステージ 1.5）があればそこから引きます。1.5 が SKIP のとき（mvp、classic、workshop）は、全ボルトを aidlc-developer-agent（AI）が担当する計画を立てます。ここでの割り当ては計画であり、実行担当の決定ではありません。
 
 ---
 
@@ -862,6 +862,6 @@ Inception フェーズは、Construction と Operation へ持ち越す次の主�
 ### Cross-References
 
 - **Orchestrator**: `harness/claude/skills/aidlc/SKILL.md` -- 振り分けロジック、スコープからステージへの対応、ステージグラフ、Construction フローの定義
-- **Stage Protocol**: `core/aidlc-common/protocols/stage-protocol.md` -- 承認ゲート、質問形式、完了メッセージ、§13 Learnings Ritual。フェーズ境検証は `stage-protocol-governance.md` §13
+- **Stage Protocol**: `core/aidlc-common/protocols/stage-protocol.md` -- 承認ゲート、質問形式、完了メッセージ、§13 Learnings Ritual。
 - **Ideation Phase**: `docs/reference/04-stages/ideation.md` -- 前フェーズの文書
 - **Construction Phase**: `docs/reference/04-stages/construction.md` — 条件付きのチェックポイント既定、明示的な実行の選択、保たれる旧来の経路。`bolt-plan.md` は計画であり、実行時ウォークの正本ではない

@@ -153,7 +153,7 @@ LLM を呼ばずに、オーケストレーターの構造的正しさを検証�
 ### すべてのハーネスのツリーでのスコープ実行
 
 `tests/harness/scope-hosts.ts` は、同じ代役と利用者スクリプトを、別のツールのツリー上で、そのツール自身のフックを通じて実行します。各ホストはツリーを出荷どおりにインストールし、そのツールがエージェントのシェルに与えるもの（Codex の `CODEX_THREAD_ID`、Kiro の `KIRO_SESSION_ID`）を与え、あらゆる時点（チャットの開始、利用者の入力や選択、シェルやファイルのツールの実行、補助の送出、ターンの終了）で、ツリーの配線が登録する各コマンドを、そのツールのペイロードを与えて実行します。対象は `.codex/hooks.json`、`.github/hooks/aidlc.json`、Kiro CLI のエージェント JSON（`.kiro/agents/<agent>.json`。ツールの名前とその別名に対するグロブのマッチャー。補助は自身のセッションの下で自身のエージェントのフックを実行する）、Kiro IDE のフックカード（`.kiro/hooks/*.json`。ファイル名順の正規表現のマッチャー。書き込みやコマンドの後に動くカードはないため、Kiro と同じく次のカードがその仕事を行う）、Cursor の `.cursor/hooks.json`（マッチャーなし。すべての回答は終了コード 0 の JSON で、ターンの終了は追加のメッセージを送ることしかできず、ジャーニーはそれをブロックされた引き継ぎとして読む）、opencode のプラグイン（1 つの opencode プロセス、つまりホストが待つワーカースレッドに読み込まれる。拒否はフックが投げたエラー）です。
-`tests/unit/t-scope-hosts.test.ts` は、それらのペイロードを各ツールから記録したもの（`tests/fixtures/<tool>-hook-payloads`）に対して固定します。各ツールの回答はそれ自身の形で読みます。Codex と Kiro は終了コード 2 で拒否し、Copilot は deny の判断で拒否し、Copilot はフックが書き換えたコマンドを実行し、Kiro の人間ターンのフックはターンの最初の `next` を自分で実行することがあるので、エージェントはその返答に基づいて動きます。すべてのツール呼び出しがフックを発火させるため、拒否は実行を止め、失敗するフックのコマンドは問題です。ホストは、インストール済みのリリースがセットアップしたプロジェクト上でも動けます（`ScopeHost.launcher`）。その場合、エージェントのコマンドと配線のフックは利用者の `aidlc` を通じて実行され、代役はインストール済みのエンジンが示す `aidlc engine ...` のコマンドに基づいて動きます。リリースの更新検査がこれを使います。
+`tests/unit/t-scope-hosts.test.ts` は、それらのペイロードを各ツールから記録したもの（`tests/fixtures/<tool>-hook-payloads`）に対して固定します。各ツールの回答はそれ自身の形で読みます。Kiro は終了コード 2、Codex は終了コード 2 または Windows での deny の判断（`tests/harness/codex-hook-answer.ts` が読み取ります）、Copilot は deny の判断で拒否し、Copilot はフックが書き換えたコマンドを実行し、Kiro の人間ターンのフックはターンの最初の `next` を自分で実行することがあるので、エージェントはその返答に基づいて動きます。すべてのツール呼び出しがフックを発火させるため、拒否は実行を止め、失敗するフックのコマンドは問題です。ホストは、インストール済みのリリースがセットアップしたプロジェクト上でも動けます（`ScopeHost.launcher`）。その場合、エージェントのコマンドと配線のフックは利用者の `aidlc` を通じて実行され、代役はインストール済みのエンジンが示す `aidlc engine ...` のコマンドに基づいて動きます。リリースの更新検査がこれを使います。
 
 各 `t-scope-host-<harness>.test.ts`（`claude`、`codex`、`copilot`、`kiro`、`kiro-ide`、`cursor`、`opencode`）は、1 つのジャーニーを駆動します。設計ステージを飛ばし、2 つの Unit を 1 つずつ、それぞれチェックポイント付きでビルドする classic です。最初の Unit のチェックポイントの後、利用者はその日の作業を止め、新しいクローン（クローンが持つものだけが残ったフォルダーで、最初のクローンの監査シャードが最後に並ぶ）から作業を拾い、2 つ目のチャットで `/aidlc --resume` によって続けます。ジャーニーはスコープ実行が確認するものに加えて、2 つの監査シャード、2 つのチャット、各 Unit のチェックポイントが 1 回だけ尋ねられること、利用者が出会うべきでない回り道（拾ったばかりの作業を再開するよう言われるなど）がないこと、そして代役自身の手順のどれかのために状態遷移ガードが脇へ退くことがないこと（classic はガードをオフにして実行するため、補助が取ってはならない手順はそこでしか現れない）を確認します。CI はこれらを独自の integration ジョブ（`scope-hosts`）として実行します。プルリクエストとマージキューでは Linux、毎晩の Full Suite（その `scope_runs` ジョブ）と `full_verification` の Full Suite では Linux、macOS、Windows です。
 
@@ -365,8 +365,7 @@ SDK ドライバーは `driveAidlc()` の呼び出しごとに一時的な `CLAU
 
 1 回の駆動は 1 つのセッションで、既定では最初のターンの結果で終わります。利用者の次のメッセージを必要とするジャーニーは `nextMessage` を渡します。ターンが終わると、それはターン番号と、その時点までの駆動の累計（ピッカー、ツールの結果、Stop フック。1 ターン分は前のターンの累計を差し引く）を受け取り、同じセッションに送るメッセージを返します（何も返さなければ駆動を終えます）。`chatAboutQuestionWhen` は、Claude Code の「Chat about this」ボタンと同じようにピッカーに答えるため、質問は開いたままです。`answerScript` の指定 `{ text }` は利用者自身の言葉をピッカーに入力します。`captureStopHooks` は、各 Stop フックの判定をそのターンとともに記録します。`stopWhen` は、その時点までのツールの結果が条件を満たした時点で駆動を終えます。これは、複数の結果を必要とする停止（作業を作る手順の前にも後にも届き得るエンジンの行）のためのものです。
 
-Claude Code のセッション内（`CLAUDECODE=1`）から起動したスイートは、そのセッションの `ANTHROPIC_DEFAULT_*_MODEL` の既定値を駆動に渡しません。SDK に同梱された Claude Code はセッションのモデルより古く、それを拒否することがあるからです。
-駆動の最終的なプロバイダーが Bedrock の場合、プロジェクト設定やテストが設定していないモデルには CI の固定モデル（`scripts/ci-credential-broker.ts` の `CI_BEDROCK_MODELS`）が、そうでなければ同梱の既定値が与えられます。CI を含め、他のシェルからの実行では環境は変わりません。
+各駆動は実行時の `PATH` で最初に見つかった `claude` を使います。これは利用者や TUI のテストが起動する Claude Code であり、Agent SDK 同梱のものは使いません。`PATH` に見つからなければ、その旨を 1 行で示し、開始前に停止します。駆動自体はモデルを指定しません。インストール済みの Claude Code は、実行環境が指定するモデル、次にマシンの `~/.claude/settings.json` の env ブロックが指定するモデルを使います。どちらにもなければ Claude Code 自身の既定値を使います。各駆動のトレースには、Claude Code のバージョンとセッションで使ったモデルを記録します。
 
 | アサーション | サーフェス | 失敗時 |
 |-----------|---------|---------|
@@ -436,7 +435,7 @@ macOS のスモーク、integration、隔離された E2E、ネイティブ端�
 `main` は本番ではありません。PR CI とマージキューは上記の高速なゲートのままで、必須のホスト型のライブ層は `full-suite.yml` で実行されます。`preview-release.yml` は毎晩、preview のソース SHA について、それを別の実行としてディスパッチします。その失敗は、preview のワークフローを失敗させることなく、その実行と preview のノートで見えるままです。契約検査に合格すると、preview のネイティブのスモーク、ビルド、成果物の検証が Full Suite と並行して実行されます。公開は、検証済みの成果物と完了したテストレポートの両方を待つため、preview のリリースノートには Full Suite やアップグレードの警告が残ります。
 ソースが変わっていない場合も、ビルドと公開は飛ばしつつ、契約検査と Full Suite は実行されます。
 
-stable の昇格は、公開済みの preview のソースを選び、バージョンのメタデータと固定された公開の制御だけを加えます。CI や Full Suite は繰り返しません。preview の以前の結果は、失敗も含めて見えるままで、昇格を選ぶのはメンテナーの判断です。新しくビルドされた stable のバイナリは、公開の前に引き続きパッケージ、インストーラー、ライフサイクル、更新の検査に合格します。[昇格の手順](../../DEVELOPERS.md#4-promote-a-preview-to-production) を参照してください。
+stable の昇格は、公開済みの preview のソースを選び、バージョンのメタデータと固定された公開の制御だけを加えます。CI や Full Suite は繰り返しません。preview の以前の結果は、失敗も含めて見えるままで、昇格を選ぶのはメンテナーの判断です。新しくビルドされた stable のバイナリは、公開の前に引き続きパッケージ、インストーラー、ライフサイクル、更新の検査に合格します。[昇格の手順](https://github.com/awslabs/aidlc-workflows/blob/v2.11.5/DEVELOPERS.md#4-promote-a-preview-to-production) を参照してください。
 
 同じワークフローの ref と同じ検証の選択による新しいディスパッチは古い実行を取り消すため、プッシュ後にライブ検証を再ディスパッチすると、以前の head の実行が置き換えられます。
 リリース目的のディスパッチは `ref` 入力もキーにし、preview が呼び出した Full Suite の実行がこの方法で取り消されることはありません。
@@ -585,6 +584,7 @@ AI-DLC が尋ねるすべての質問に人が返すものです。その質問�
 | `AIDLC_TEST_GUARD_PROFILE` | `fixture`（ランナーが設定） | テスト向けにランナーが提供する診断用の値: `fixture` または `production`。ランナーの CLI が選ぶ。継承された値はプロファイルを選ばず、ランナーがすべてのテストの子プロセスでそれを置き換える |
 | `AIDLC_TEST_COMPILED_DIR` | `<runner log dir>/compiled`（ランナーが設定） | t238 から t249 への実行所有の引き継ぎ。検証済みのネイティブの `aidlc` / `aidlc.exe` と隣接する `runtime/`。ランナーはすべての子プロセスで継承された値を置き換え、成果物をファイルごとの一時ディレクトリのクリーンアップの外に保ち、他の実行から隔離する |
 | `AIDLC_TEST_COMPILED_EXECUTABLE` | 未設定 | ランナーの引き継ぎのない、シャードを使わない直接の t249 の呼び出しのための、任意の既存の実行ファイル。ビルドの出力先になることはなく、欠けているシャードの引き継ぎを置き換えることもできない |
+| `GIT_ALLOW_PROTOCOL` | `file`（ランナーが設定） | ランナーが各テストの子プロセスに設定する Git の転送方式の切り替えです。テストの Git はローカルリポジトリだけにアクセスし、https、http、ssh、`git://` は名前解決前に拒否します（`fatal: transport 'https' not allowed`）。通常の Git では明示的な許可が必要なサブモジュールのクローンにも、ローカル転送を許可します。別の転送方式が必要なケース（代役の ssh、接続を拒否するポート `127.0.0.1:9`、ループバック上の Git サーバー）は、その呼び出しの環境で `GIT_ALLOW_PROTOCOL: "file:https"` などと指定します。継承した値はテストに渡りません。 |
 | `AIDLC_TEST_UNIT_PARALLEL` | 未設定 | `--unit --shard` の実行が一度に始めるファイル数の試行用の上限。どのプラットフォームでも、`tests/unit-shard-weights.json` の `parallel` エントリの代わりに使う。`-P` は引き続き上限のまま。CI では決して設定しない。[ユニットテストのシャード分割](#ユニットテストのシャード分割) を参照 |
 | `AIDLC_TUI_SETTING_SOURCES` | `project,local` | ライブの `claude` TUI の起動に注入する設定ソース。プロジェクトの設定と、そのプロジェクト自身の `.claude/settings.local.json`（AI-DLC のステータスラインが人の選択になる場所）で、ユーザー設定は決して含めない。`default` や空の値は、ユーザーの Claude 設定を意図的に含める限定的な調整にだけ使う |
 | `AIDLC_TUI_TRACE_POLL_MS` | `10000` | 長いジャーニーが次のメニューまたはディスクの終端条件を待っている間に、TUI の NDJSON トレースで `answer_gate_poll` のスナップショットを取る最小間隔 |
@@ -656,7 +656,7 @@ bash tests/run-tests.sh       # POSIX compatibility wrapper
 
 `--no-llm`（または `AIDLC_NO_LLM=1`）は、導出される Claude のゲートを閉じ、すべてのライブモデルのオプトイン（Claude TUI、Kiro ACP/TUI/IDE、Codex exec、opencode run）を強制的に `0` にします。これらの層の決定論的なテストは、トークンを使わない TUI の実行基盤の preflight を含め、引き続き実行されます。これにより、CLI がインストールされていてライブの変数が `1` として継承されていても、ライブモデルのコストや不安定さなしに、全層の決定論的なプロファイルを CI に提供します。
 
-ライブの SDK と TUI のハーネスのドライバーは、既定でプロジェクト自身の Claude 設定ソースを使います。SDK のドライバーはコピーされたテストの `.claude/` のプロジェクト設定とフックを読み込み、TUI のドライバーはさらに、人による AI-DLC のステータスラインの選択が置かれる、そのプロジェクトの `.claude/settings.local.json` も読み込みます。どちらも開発者のユーザーレベルのフック／設定は除外します。これはインストールされたフレームワークの表面を再現し、ローカルの対話的な好みがテストの振る舞いを変えるのを防ぎます。明示的なドライバーのオプションや `AIDLC_TUI_SETTING_SOURCES` は、調整のための逃げ道として残ります。
+ライブの SDK と TUI のハーネスのドライバーは、既定でプロジェクト自身の Claude 設定ソースを使います。SDK のドライバーはコピーされたテストの `.claude/` のプロジェクト設定とフックを読み込み、TUI のドライバーはさらに、人による AI-DLC のステータスラインの選択が置かれる、そのプロジェクトの `.claude/settings.local.json` も読み込みます。どちらも開発者のユーザーレベルのフックや設定を除外します。実行がモデルを指定していない場合に限り、SDK ドライバーはそこからモデル名だけを読み取ります。これはインストールされたフレームワークの表面を再現し、ローカルの対話的な好みがテストの振る舞いを変えるのを防ぎます。明示的なドライバーのオプションや `AIDLC_TUI_SETTING_SOURCES` は、調整のための逃げ道として残ります。
 
 `--all --debug`（および `--release --debug`）は、環境がすでに設定していない限り、既定で `AIDLC_TUI_LIVE=1` にします。これにより、「すべてをトレース付きで」のプロファイルは、トークンを消費するライブの TUI ジャーニーを既定で実行します。それらのファイルをテスト内の SKIP の経路に留めるには、`AIDLC_TUI_LIVE=0` を明示的に設定してください。
 
@@ -778,7 +778,7 @@ IDE と CLI には別々のログインの検査があり、サインイン済�
 - `e2e-events.ndjson`: ディスパッチ／完了のイベント、ワーカーの ID、キューの時間。
 - `e2e-results.json`: 選択されたファイルと前提条件のファイル、ソースのリビジョン／dirty の状態、ワーカーの割り当て、ケースの合格／失敗／スキップの数、所要時間、タイムアウト／クリーンアップの結果、診断用のスロットリングのパターンの数。
 - `e2e-artifacts/<test>/`: 保持された JUnit と、隔離された SDK/TUI/IDE のトレース。
-- `e2e-artifacts/<test>/deferred-cleanup.json`（隔離されたファイルの実行では `attempt-N/` の下）: コーディネーターがネイティブのプロセスの退役を確認した後の、Windows の Codex のフィクスチャの保持。これらのフィクスチャは成功時でも `retained-fixtures/` に移されます。保護されたサンドボックスのファイルの最終的な削除はホストが担います。ボリュームをまたぐコピーでは元のものも保持されます。
+- `e2e-artifacts/<test>/deferred-cleanup.json`（隔離されたファイルの実行では `attempt-N/` の下）: コーディネーターがネイティブのプロセスの退役を確認した後の、Windows の Codex のフィクスチャの保持。これらのフィクスチャは成功時でも `retained-fixtures/` に移されます。保護されたサンドボックスのファイルの最終的な削除はホストが担います。別ボリュームにある場合やフォルダー内のファイルがまだ使用中の場合など、移動が拒否されたときはコピーし、元のフィクスチャも保持します。コピーにも失敗した場合は元の場所に残し、その旨を実行ログに 1 行で記します。ファイルの結果には各ケースの結果がそのまま反映されます。
 - `failed-fixtures/<label>-<pid>-<n>/`: 失敗したライブの SDK のフィクスチャ（t183、t193）の制限付きのスナップショット。フィクスチャ自体はホスト型ランナーが破棄する OS の一時ディレクトリの下にあるため、`tests/harness/failed-fixture.ts` が取得します。`aidlc/` の下のワークフローの記録が最初にコピーされます。リンクは決してたどらず、`node_modules/` と `.git/` は飛ばし、ファイルごと、ファイル数、合計サイズ、走査の上限が適用されます。`retained-fixture.json` は除外したすべてのエントリを理由ごとに数え、その最初のものをパスで列挙します。
   ライブの収集処理はそれをログツリーの残りとともにコピーし、無害化処理がアップロードの前に墨消しします。
 - `e2e-artifacts/<test>/attempt-N/leg-evidence/`: 合格かどうかにかかわらず、すべてのライブの系統が保持するもの。プロジェクトがまだディスク上にある間に、各ドライバー自身の終了時点（SDK の駆動、TUI のセッションの kill、Codex の exec、Copilot や opencode のターン）で `tests/harness/leg-evidence.ts` が取得します。`audit/<project>/` は、その系統が駆動したすべてのプロジェクトの各監査シャードのコピーを、プロジェクト内でのそのパスに保持します。`words-*.ndjson` は、エージェントが利用者に示したテキストごとに 1 行（`ts`、`harness`、`turn`、`text`）を、SDK のメッセージ、TUI のセッションの Claude Code のトランスクリプト、または Copilot と opencode の出力から保持します（Codex は自身の exec のログに言葉を保持します）。8 KiB を超えるテキストと 256 KiB を超えるシャードは、先頭と末尾を保持し、その間に切り詰めたことを記します。1 つの系統がここに保持するのは最大 1 MiB で、それに達したときは `not-kept.txt` が一度だけそう伝えます。2 週間分の毎晩の実行では、系統あたり約 20 KB でした。無害化処理はこのフォルダーをドライバーのトレースとして扱います（後述）。
@@ -945,7 +945,7 @@ Windows の CLI のインストールは、その隔離されたユーザーの�
 - 手動の `full_verification` だけ: Linux の production-guard のスライスが、ランナーと復旧の契約について `--production-guards` と `--require-coverage` を選びます。そのため、通常の fixture モードの層がそれらのケースをスキップしても、それらは検証されます。
 - Linux arm64/Bun と tmux、macOS arm64/Bun（`macos-15`）、Windows/Bun での、ソースに束縛されたネイティブ端末の義務。ホスト型の Windows は他のツール用に Node を提供し、Bun が固定された依存関係をインストールします。
 - ホスト型の Linux/macOS/Windows での Claude SDK、Claude TUI、Codex、Copilot CLI、opencode、リリースのエンドポイントの契約。厳格な SDK のレッグでの Claude プラグインの呼び出しを含みます。
-  Copilot CLI は、認証情報のブローカーに対して独自モデル（BYOK）のモードで、Codex が使う Mantle のモデル上で実行されるため、GitHub のサインイン、Copilot のシート、トークンは関わりません。そのリリースのジャーニー（`tests/e2e/t-exec-copilot-release-journey.serial.test.ts`）は、人が初日に行うことです。コピーのチャネルでのセットアップ、doctor、文書化された最初の手順、計画の質問、Reverse Engineering の承認で、入力したすべての行についてメッセージ記録があります。2 つ目のケースはフォルダーを信頼しないままにし、doctor が信頼の修正を示すことを要求します。Codex の golden ジャーニー（`tests/e2e/t-exec-codex-journey-golden-bugfix.serial.test.ts`、Linux と Windows）は、同じ greeter を最初の行から Code Generation の承認まで修正し、計画の質問はその日に残して新しいセッションで承認します。Copilot のもの（`tests/e2e/t-exec-copilot-journey-golden-bugfix.serial.test.ts`、Linux だけ。Windows では再試行が許す 25 分を超えて実行されるため）は、そのリリースのジャーニーのコピーのチャネルのインストール上で同じことを行います。opencode のもの（`tests/e2e/t-run-opencode-journey-golden-change.serial.test.ts`、Linux と Windows）は、同じ依頼を Reverse Engineering まで進め、そこで人が自分の言葉で 1 つの変更を求めて改訂を承認します。出荷された権限の表の上で行います。
+  Copilot CLI は、認証情報のブローカーに対して独自モデル（BYOK）のモードで、Codex が使う Mantle のモデル上で実行されるため、GitHub のサインイン、Copilot のシート、トークンは関わりません。そのリリースのジャーニー（`tests/e2e/t-exec-copilot-release-journey.serial.test.ts`）は、人が初日に行うことです。コピーのチャネルでのセットアップ、doctor、文書化された最初の手順、計画の質問、Reverse Engineering の承認で、入力したすべての行についてメッセージ記録があります。行はすべて Copilot 自身の対話型ターミナルのプロンプトに入力します（ネイティブターミナルドライバー上の `tests/harness/copilot-tui.ts`）。`copilot -p` セッションでは、人がターミナルで出会うことのない指示によって、モデルは質問で止まらないように求められます。2 つ目のケースはフォルダーを信頼しないまま `copilot -p` を実行し、doctor が信頼の修正を示すことを要求します。Codex の golden ジャーニー（`tests/e2e/t-exec-codex-journey-golden-bugfix.serial.test.ts`、Linux と Windows）は、同じ greeter を最初の行から Code Generation の承認まで修正し、計画の質問はその日に残して新しいセッションで承認します。Copilot のもの（`tests/e2e/t-exec-copilot-journey-golden-bugfix.serial.test.ts`、Linux だけ。Windows では再試行が許す 25 分を超えて実行されるため）は、そのリリースのジャーニーのコピーのチャネルのインストール上で、Copilot 自身のターミナルを使って同じことを行います。新しいセッションは同じホームで新たに `copilot` を起動します。opencode のもの（`tests/e2e/t-run-opencode-journey-golden-change.serial.test.ts`、Linux と Windows）は、同じ依頼を Reverse Engineering まで進め、そこで人が自分の言葉で 1 つの変更を求めて改訂を承認します。出荷された権限の表の上で行います。
 - Kiro ACP、TUI、IDE は、専用の隔離された Windows デスクトップのホストができるまで、宣言された除外です。ローカルのライブの実行が引き続きそのカバレッジの経路です。
 - Cursor は除外されます。ベンダーの CLI がエージェントの環境から API キーを読むため、認証情報の分離ができないからです。どの除外も、成功したカバレッジとしては報告されません。
 
@@ -958,7 +958,7 @@ Windows のリリース契約のカバレッジは、シャードに分けない
 `--isolated-files` は、各ワーカーの次のファイルの前に、生成物と Git の状態を含め、元のチェックアウトのスナップショットからそれを復元します。各ファイル／試行は、新しい HOME/USERPROFILE、一時ディレクトリ、Claude/Codex/opencode と XDG のプロファイル、非公開の Git の設定、ブローカー専用の AWS の設定の非公開のコピーを受け取ります。
 インストールされたツールと依存関係は再利用されます。枠を再利用する前に、既存のプロセス／トランスポートの退役の検査が成功しなければなりません。クリーンアップが不確かな場合はディスパッチを止め、残りのファイルを未完了と記します。
 
-出荷時の権限設定: 2 つの golden ジャーニーは、Claude Code を既定の権限モードで、プロジェクトの出荷時の設定（設定ソースは user、project、local。user は駆動のスクラッチの設定フォルダー）とともに駆動し、すべてのプロンプトに yes と答えます。AI-DLC 自身のコマンドや記録（`aidlc/` や `.claude/` を示すもの）についてのプロンプトや、プロジェクトの外への書き込みはジャーニーを失敗させます。ほかのすべてのプロンプトはそのログに列挙されます（`tests/harness/stock-permissions.ts`）。ほかの Claude SDK の駆動は `bypassPermissions` を保ちます。Codex の `--json` のジャーニーは出荷時の `workspace-write` のサンドボックスで実行され、サンドボックスが拒否した `.codex/` や `aidlc/` を示すコマンドはそのターンを失敗させます。Copilot CLI は `--allow-all-tools` で実行され（AI-DLC は Copilot CLI の許可ルールを出荷しないため、人自身の `--allow-tool` のルールが決めます）、Claude のターミナルのジャーニーは権限のプロンプトを飛ばし、opencode はすでに `--auto` なしで実行されます。
+出荷時の権限設定: 2 つの golden ジャーニーは、Claude Code を既定の権限モードで、プロジェクトの出荷時の設定（設定ソースは user、project、local。user は駆動のスクラッチの設定フォルダー）とともに駆動し、すべてのプロンプトに yes と答えます。ファイルツールが `aidlc/` または `.claude/` 内のパスについて許可を求めた場合、プロジェクト外へ書き込んだ場合、または AI-DLC 自身のツールを実行するシェルコマンドに許可を求めた場合は、ジャーニーが失敗します。最後の条件には、同梱の許可リストが指定するランチャーとツールフォルダーを含むコマンド（例として `bun .claude/tools/aidlc.ts engine next`）が該当し、パスや、単独実行かコマンド列の一部かは問いません。検査はシェルを解釈せず単語を照合するので、両方の名前を含むだけで実行しない `grep -rn bun .claude/tools/` も失敗します。それ以外で AI-DLC のフォルダーを含むシェルコマンドはエージェントが自分で書いたものとして、`Shell commands that name AI-DLC folders, listed not failed (N)` の下に列挙して件数を示します。Claude または opencode のジャーニーでは `(0)` も含めて件数付きで一度出力し、Codex exec では該当する行がある場合だけ出力します。他のプロンプトはすべて実行ログに列挙されます（`tests/harness/stock-permissions.ts`）。他の Claude SDK の駆動は `bypassPermissions` を維持します。Codex の `--json` ジャーニーは同梱の `workspace-write` サンドボックスで実行します。AI-DLC 自身のツールを実行するコマンドが拒否されるとターンが失敗し、`.codex/` や `aidlc/` を名指しするだけなら同じ見出しの下に列挙します。opencode のジャーニーは、同梱の権限表で拒否した呼び出しに同じ判定を適用します。それ以外の拒否された呼び出しが `aidlc/` や `.aidlc/` を名指ししていれば失敗します。Copilot CLI のターミナルのジャーニーでは、権限ダイアログごとに選択済みの「Yes」で答え、何が表示の契機になったかごとに集計します。AI-DLC のスキルが許可するのは、自身の記録への書き込みと `.aidlc/bin/aidlc-engine` ランチャーだけです。`-p` のケースは `--allow-all-tools` で実行し、本人の `--allow-tool` ルールが決定します。Claude のターミナルのジャーニーは権限のプロンプトを飛ばし、opencode は引き続き `--auto` なしで実行します。
 
 `--file-retries 1` は、確認されたクリーンアップの後に、短い失敗したファイルだけを新しい状態で再試行し、両方の試行を `e2e-artifacts/<file>/attempt-N` の下に保持します。
 （`--isolated-files` がない場合、同じフラグはスモーク、ユニット、integration のファイルを新しいプロセスで再試行します。マージキューは前述のとおりそれを使います。）
@@ -1003,7 +1003,7 @@ Linux のスモークと production-guard の証拠は、代わりに `tmp/ci-sm
 Kiro ACP/TUI/IDE のライブの系統は、毎晩のフルスイートでの宣言された除外で、警告として出力され、`complete: false` のままにします。それらには、別の低権限の識別子で Kiro を実行する、専用の隔離された Windows デスクトップのホストが必要です。
 `AIDLC_KIRO_ACP_LIVE=1`、`AIDLC_KIRO_TUI_LIVE=1`、`AIDLC_KIRO_IDE_LIVE=1` でのローカルの実行が、引き続きカバレッジの経路です。ホスト型のレーンは後続の課題で追跡されています。
 
-stable の昇格のために preview を選ぶ前に、メンテナーは選んだソース SHA について記録された Kiro CLI のリリースのジャーニーの結果を、Kiro のツリーごとに 1 つずつ確認します。セットアップが "Kiro CLI (V2)" と表示する `kiro` と、セットアップが "Kiro" と表示し、Kiro CLI の v3 エンジン向けに作られた `kiro-ide` です。ジャーニーはそれぞれをそのエンジンで始めます（`--v2`、`--v3`）。どちらも Kiro CLI で実行され、どちらも Kiro IDE を駆動しません。その SHA についての結果がなければ、サインイン済みの Kiro CLI があるマシンで、preview のソースのコミット上でジャーニー（`tests/e2e/t-tui-kiro-release-journey.serial.test.ts`。Copilot のレーンと同じジャーニーを、対話型の `kiro-cli chat` のターミナルで、ツリーごとに 1 回）を実行します。
+stable の昇格のために preview を選ぶ前に、メンテナーは選んだソース SHA について記録された Kiro CLI のリリースのジャーニーの結果を、Kiro のツリーごとに 1 つずつ確認します。セットアップが "Kiro CLI (V2)" と表示する `kiro` と、セットアップが "Kiro" と表示し、Kiro CLI の v3 エンジン向けに作られた `kiro-ide` です。これらはツリー ID で、`aidlc config --harness` に渡す名前はそれぞれ `kiro-v2` と `kiro` です。ジャーニーはそれぞれをそのエンジンで始めます（`--v2`、`--v3`）。どちらも Kiro CLI で実行され、どちらも Kiro IDE を駆動しません。その SHA についての結果がなければ、サインイン済みの Kiro CLI があるマシンで、preview のソースのコミット上でジャーニー（`tests/e2e/t-tui-kiro-release-journey.serial.test.ts`。Copilot のレーンと同じジャーニーを、対話型の `kiro-cli chat` のターミナルで、ツリーごとに 1 回）を実行します。
 
 ```bash
 bun scripts/package.ts
@@ -1012,7 +1012,7 @@ AIDLC_KIRO_TUI_LIVE=1 AIDLC_TUI_LIVE=1 bun tests/run-tests.ts --e2e --production
 ```
 
 `--require-coverage` は、どちらかのツリーのジャーニーがスキップされたときに実行を失敗させます。一方のツリーにはその SHA についての結果がすでにあり、もう一方が欠けているか失敗している場合は、コマンドの前に `AIDLC_KIRO_RELEASE_TREE=kiro` または `AIDLC_KIRO_RELEASE_TREE=kiro-ide` を置きます。そのツリーのジャーニーだけが実行され、`--require-coverage` はそのツリーだけを覆います。Linux では Kiro にスクラッチのホームを与えつつマシンのサインインを保つため、`~/.kiro` には触れません。各ジャーニーは約 5 分かかり、クレジットは Kiro CLI が使うモデルに従います（Kiro CLI 2.32.0 の `claude-opus-5.5` でそれぞれ約 33）。ツリーごとに 1 行を出力します。例えば `Kiro CLI 2.32.0 (kiro-ide) release journey on <commit>: PASS (5.1 min of
-turns, 33.23 credits, 3 permission prompts)` です。`<commit>` は、チェックアウトにそのコミットに入っていない変更があった場合（実行はその時点のチェックアウトをパッケージします）、`<commit> plus uncommitted changes` と読み、git が答えられなかった場合は `<commit> (git status failed)` と読みます。ソースのコミットのきれいなチェックアウトから実行してください。両方の行は完全なソース SHA を含めて、昇格の前に選んだ preview の GitHub のリリースノートに記録されます。そのソースについての既存の結果は再利用され、昇格のワークフローが新しいメタデータのコミット上でジャーニーを再実行することはありません。ワークフローの中にこれらの手動の結果を読むものはありません。メンテナーが [preview を本番に昇格する](../../DEVELOPERS.md#4-promote-a-preview-to-production) の手順 2 でそれらを確認します。修正は、昇格のために選ばれる前に別の preview で出荷されます。
+turns, 33.23 credits, 3 permission prompts)` です。`<commit>` は、チェックアウトにそのコミットに入っていない変更があった場合（実行はその時点のチェックアウトをパッケージします）、`<commit> plus uncommitted changes` と読み、git が答えられなかった場合は `<commit> (git status failed)` と読みます。ソースのコミットのきれいなチェックアウトから実行してください。両方の行は完全なソース SHA を含めて、昇格の前に選んだ preview の GitHub のリリースノートに記録されます。そのソースについての既存の結果は再利用され、昇格のワークフローが新しいメタデータのコミット上でジャーニーを再実行することはありません。ワークフローの中にこれらの手動の結果を読むものはありません。メンテナーが [preview を本番に昇格する](https://github.com/awslabs/aidlc-workflows/blob/v2.11.5/DEVELOPERS.md#4-promote-a-preview-to-production) の手順 2 でそれらを確認します。修正は、昇格のために選ばれる前に別の preview で出荷されます。
 
 ライブのジョブは既存の `ai-pr-review` 環境とロールを使います。Full Suite を実行する前に、次の前提条件を確認してください。
 
@@ -1083,7 +1083,7 @@ Linux と macOS のレッグはどちらも有効にしません。
 
 ## Kiro のプロンプトフックのトランスポート制御
 
-Kiro の agent-v1 のプロンプトフックは、シェルツールの出力予算とは独立に、既定の `max_output_size` が 10 KiB です。アダプターは、ステアリング以外のディレクティブを注入する前に、説明文を含む UTF-8 の事前ディスパッチのパケット全体を数えます。大きすぎるパケットとすべての `load-steering` ディレクティブは、既存の正確な引数の転送ラッチを使うため、エンジンの完全な JSON は実際のツール呼び出しを通じて返されます。`--single` はフックの事前ディスパッチを完全に飛ばし、その最初の発行をそのツール呼び出しに任せます。事前ディスパッチされるのは、エンジンが正確に読む行だけです（`readNextLine`）。エンジンがエージェントに渡すはずのものは、手を加えずにエージェントへ渡されるため、この継ぎ目が、誰かが読む前に人の言葉に基づいて動くことは決してありません。
+Kiro の agent-v1 のプロンプトフックは、シェルツールの出力予算とは独立に、既定の `max_output_size` が 10 KiB です。アダプターは、ステアリング以外のディレクティブを注入する前に、説明文を含む UTF-8 の事前ディスパッチのパケット全体を数えます。大きすぎるパケットとすべての `load-steering` ディレクティブは、既存の正確な引数の転送ラッチを使うため、エンジンの完全な JSON は実際のツール呼び出しを通じて返されます。`--single` はフックの事前ディスパッチを完全に飛ばし、その最初の発行をそのツール呼び出しに任せます。事前ディスパッチされるのは、エンジンが正確に読む行だけです（`readNextLine`）。エンジンがエージェントに渡すはずのものは、手を加えずにエージェントへ渡されるため、この継ぎ目が、誰かが読む前に人の言葉に基づいて動くことは決してありません。人間ターンのフックが最初の手順の注記を出す場合（メッセージ記録には長すぎる行を、`firstStepNote` の規則で記録の隣に全文保存した場合）、その行は事前ディスパッチも転送もしません。アダプターは注記を伝え、エージェントは引数なしの `next` で保存された全文を読み取ります。アダプターはガードが照合する呼び出しを保持しません（`t-long-message-note.test.ts`）。
 
 `t147-kiro-hook-adapter.test.ts` は、マルチバイトの内容、ネイティブのシェルの別名、保持された端末のガード、実際のマルチパートのエンジンの往復で、10 KiB の境界を確認します。届けられたすべてのルールのバイト列を再構築し、不透明な継続トークンをそれぞれ変更せずに渡します。トークンだけが残っていても、ルールが完全に届いたことの証明にはなりません。切り詰められたルールの前にそれを移すことは有効な修復ではありません。
 

@@ -431,7 +431,7 @@
           "fileName": "discovered-rules.md",
           "descriptions": {
             "en": "corrective, agent-facing. Two sections: Mandated (ALWAYS … rules) and Forbidden (NEVER … rules). Each rule is one list item, and only those list items are rules (practicesRulesToAdd in aidlc-state.ts): the gate's line names the ones Approve adds to project.md, and practices-promote writes exactly those.",
-            "ja": "是正的、エージェント向け。2 節: Mandated（ALWAYS … ルール）と Forbidden（NEVER … ルール）。"
+            "ja": "是正的、エージェント向け。2 節: Mandated（ALWAYS … ルール）と Forbidden（NEVER … ルール）。ルールは 1 件につきリスト項目 1 つで、リスト項目だけがルールとして扱われます（aidlc-state.ts の practicesRulesToAdd）。ゲートには Approve で project.md に追加するルールが表示され、practices-promote は表示したルールだけを書き込みます。"
           }
         },
         "evidence": {
@@ -748,7 +748,7 @@
         "frontend-components.md",
         "traceability.json"
       ],
-      "jaFingerprint": "e464284ac59561b9",
+      "jaFingerprint": "7e96189a51c130eb",
       "artifacts": {
         "entities": {
           "fileName": "entities.md",
@@ -775,7 +775,7 @@
           "fileName": "traceability.json",
           "descriptions": {
             "en": "Every acceptance criterion of each story mapped to the Unit (without stories.md, the Unit's FR rows in the story map; without a story map, every FR; a requirement with sub-requirements through its FR{n}.{m} IDs), each OK to BRx.y rules in rules.md (a Unit whose kind writes no rules.md, such as ui, names its functional-spec.md or frontend-components.md instead), N/A or Deferred with its reason, or GAP",
-            "ja": "各ストーリーのすべての受け入れ基準をユニットに対応付けたもの（stories.md が無ければストーリーマップにあるユニットの FR 行、ストーリーマップも無ければすべての FR。下位要件を持つ要件はその FR{n}.{m} ID で）。それぞれ、rules.md の BRx.y ルールへの OK、理由付きの N/A または Deferred、あるいは GAP"
+            "ja": "各ストーリーのすべての受け入れ基準をユニットに対応付けたもの（stories.md が無ければストーリーマップにあるユニットの FR 行、ストーリーマップも無ければすべての FR。下位要件を持つ要件はその FR{n}.{m} ID で）。それぞれ、rules.md の BRx.y ルールへの OK（ui など rules.md を書かない種別のユニットでは、代わりに functional-spec.md または frontend-components.md を指定）、理由付きの N/A または Deferred、あるいは GAP"
           }
         }
       }
@@ -995,13 +995,13 @@
         "source-manifest.json",
         ""
       ],
-      "jaFingerprint": "c65e8c832972b6c7",
+      "jaFingerprint": "da6a6e3f398bd2b1",
       "artifacts": {
         "code-generation-plan": {
           "fileName": "code-generation-plan.md",
           "descriptions": {
             "en": "Detailed plan with checkboxes, story traceability, step sequencing, and an Assumptions section when it adds a data-model element no requirement asks for",
-            "ja": "チェックボックス、ストーリー追跡性、手順順序付きの詳細計画"
+            "ja": "チェックボックス、ストーリー追跡性、手順順序付きの詳細計画。要件が求めていないデータモデル要素を追加する場合は Assumptions セクションも含む"
           }
         },
         "unit-test-instructions": {

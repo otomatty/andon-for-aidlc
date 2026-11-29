@@ -12,7 +12,7 @@
 
 プラグインは、宣言マニフェストとコア形のサブツリーを持つディレクトリ（かつ git リポジトリ）です。できることは:
 
-- 新しいステージ（最初のコンパイルでエンジンが番号を付ける — プラグインは表示番号範囲を主張しない）、エージェント、スコープ、センサーを **足す**（スペースメモリの種への方法 / ルールは先送り。バリデータは `memory` 寄与を拒否する）。
+- 新しいステージ（最初のコンパイルでエンジンが番号を付ける — プラグインは表示番号範囲を主張しない）、エージェント、スコープ、センサーを **足す**。
 - 寄与の継ぎ目（§6）経由で、既存コアステージを **加算で変える** — ステージが出す・消費する・検査する・指示することを豊かにし、ステージ自身は直さない。
 
 ファーストパーティプラグイン（AIDLC チームが提供）とサードパーティプラグイン（ほかの誰でも）は **機械的に同一** です。同じ構造、同じ継ぎ目、同じ composer。違うのは出自（プラグインが住むのは誰のリポジトリか、誰がレビューしたか）と、ホストでの並び方です。AI-DLC 自身のものは共有の `aidlc-plugins` カタログ 1 つの中に `aidlc-<name>` として表示され、ほかの誰かのものはその作者の名前で、作者自身のカタログに表示されます（セクション 9）。`plugins/test-pro/` が参照フィクスチャです。
@@ -60,8 +60,8 @@ plugins/<name>/
   scopes/<plugin>-<name>.md              # ✅ NEW scopes (stem == frontmatter name)
   knowledge/<agent-slug>/…               # ✅ per-agent METHODOLOGY knowledge
   tests/                                 # the plugin's own content validation (integration tier)
-  memory/{org,team,project}.md           # ⏳ method/rule additions → default-space seed (§7)
-  memory/phases/<phase>.md               # ⏳
+  memory/rules.md                        # house rules, one section at the plugin's level (section 7)
+  memory/phases/<phase>.md               # phase rules, one section in that phase's rule file (section 7)
 ```
 
 コアのスコープファイルは `aidlc-` ファイル名接頭辞を使います。プラグインのスコープファイルはそれをプラグイン接頭辞（`<plugin>-<name>.md`）に置き換え、ファイル名ステムは frontmatter の `name` と等しいです。プラグインのエージェントファイルも同じ規則です。`<plugin>-<role>-agent.md`、frontmatter の `name` はステムと等しい。
@@ -77,6 +77,7 @@ plugins/<name>/
   "dependencies": ["core", "compliance@^1.2.0"],  // core plus at most one base plugin (§8)
   "aidlc": {
     // "marketplace": "acme-aidlc-plugins",  // a plugin someone else builds: its catalogue (section 9)
+    // "rulesLevel": "team",           // memory/rules.md lands in team.md unless an install sets another (section 7)
     "contributes": {                  // which subtrees this plugin ships
       "stages": "stages/", "agents": "agents/", "scopes": "scopes/",
       "sensors": "sensors/", "knowledge": "knowledge/",
@@ -118,9 +119,9 @@ bun <tools-dir>/aidlc-plugin-test.ts <plugin-root> \
 aidlc plugin test [plugin-root] --install <project-root> [--harness <name>] [--with <base-root>]
 ```
 
-ツールは投影をビルドし、マニフェスト導出の導入ルートだけを使い捨て候補へコピーし、本物の compose フックを二度走らせ、drop 無しの最初の通過、プラグインステージとスコープを含むきれいな compose 後グラフ、バイト安定な二度目の通過を要求します。共有ハーネス葉は `--harness` が要ります。`--with` は、先にベースのチェックアウトを候補へ合成します。`--dist` はサポートされず、ツールはそれを拒否します。
+ツールは投影をビルドし、マニフェスト導出の導入ルートだけを使い捨て候補へコピーし、本物の compose フックを二度走らせ、drop 無しの最初の通過、プラグインステージとスコープを含むきれいな compose 後グラフ、バイト安定な二度目の通過を要求します。`--with` は、先にベースのチェックアウトを候補へ合成します。`--dist` はサポートされず、ツールはそれを拒否します。
 
-寄与パスはプラグイン相対で、プラグインルートから出ていけません。トップレベルは **寛容**（未知キーを保つ。前方互換と横断ツール耐性のため）。`aidlc` ブロックは **厳格**（未知キーを拒否。執筆のタイプミスを捕える）。投影はまだディレクトリ慣例（`stages/`、`sensors/`、`tools/`、`contributions/`、`scopes/`、`agents/`、`knowledge/`）で中身を発見するので、宣言した各値は正規ディレクトリと等しくなければなりません。設定可能なルーティングは先送りです。そのサブツリーを投影できるまで、`memory` 宣言は拒否します。ステージ番号は表示専用なので、プラグインはマニフェストで番号範囲を主張しません。`overlays` は正規 `contributions/` のマニフェスト名で、コピーではなくマージが消費します。
+寄与パスはプラグイン相対で、プラグインルートから出ていけません。トップレベルは **寛容**（未知キーを保つ。前方互換と横断ツール耐性のため）。`aidlc` ブロックは **厳格**（未知キーを拒否。執筆のタイプミスを捕える）。投影はまだディレクトリ慣例（`stages/`、`sensors/`、`tools/`、`contributions/`、`scopes/`、`agents/`、`knowledge/`）で中身を発見するので、宣言した各値は正規ディレクトリと等しくなければなりません。設定可能なルーティングは先送りです。`memory` は `memory/` でなければなりません。`memory/rules.md` を提供するプラグインは、反映先のレベル（`org`、`team`、`project`）を `aidlc.rulesLevel` で指定します。ステージ番号は表示専用なので、プラグインはマニフェストで番号範囲を主張しません。`overlays` は正規 `contributions/` のマニフェスト名で、コピーではなくマージが消費します。
 
 ## 4. 合成モデル
 
@@ -136,7 +137,7 @@ composer は `bare core + {chosen plugins}` の上を一度走り、実効イン
 手順（引き金に関係なく同一）:
 
 1. **発見と検証** — ホストが提供したインストール済みルート、マニフェスト識別情報 / 版、プロジェクト選択。そしてベースを先にする。プラグインは、それが土台とする 1 つのベースプラグインの後に合成される（§8）。
-2. **新しいプリミティブをコピー** — 各プラグインの `stages` / `agents` / `scopes` / `knowledge` / `sensors` / `tools` サブツリーを対応するハーネスルートへ。`{{HARNESS_DIR}}` トークンをハーネスの実際のディレクトリへ置換。`memory` は先送りのまま（§7）。
+2. **新しいプリミティブをコピー** — 各プラグインの `stages` / `agents` / `scopes` / `knowledge` / `sensors` / `tools` サブツリーを対応するハーネスルートへ。`{{HARNESS_DIR}}` トークンをハーネスの実際のディレクトリへ置換。プラグインの `memory/` 自体はコピーせず、plugin sync がその内容をルールファイルへ書き込みます（§7）。
 3. **寄与をマージ** — ステージへのアクティブな寄与はすべて対象ステージのソースへ折り込む（§6）。構造面は集合和、散文フラグメントはアンカーで継ぎ込む。
 4. **コンパイル** — `aidlc-graph compile` が `stage-graph.json` + `scope-grid.json` を再生成。オーケストレータは完全にそれらからルーティングするので、プラグインステージは合成された瞬間に走る。直す散文もスキルも要らない。
 
@@ -195,9 +196,57 @@ list、doctor、sync のどれも、遠隔プラグインレジストリを検�
 
 ソースツリー導入では、`plugin-sync` ユーティリティ動詞（compose フックのフォールバック前面）が、発見したプラグインルートの `hooks/compose.ts` ファイルを、環境または `--plugin-root <dir>` から走らせ、プラグインルートが設定されていなければきれいに終わります。Claude Code と Codex では `no installed plugins; nothing to sync` と、それ以外では `plugin sync` がそこで出す行とともに終わります。その行は、合成済みの各プラグインについてのコマンドを示します（`aidlc-plugin.ts` の `noPluginListLine()` と `syncCommand()`）。ルートは設定されているがどれも `hooks/compose.ts` を持たなければ、exit 1 で各ルートと理由を指名します。混成集合では飛ばした各ルートを警告し、妥当なルートを合成し、exit 0 です。
 
+### プラグインコマンド
+
+プラグインはマニフェストの `aidlc.commands` でコマンドを定義します。各コマンド名に、
+`tools/` 直下の `.ts` スクリプト 1 つと 1 行の説明を対応付けます。読み取りは
+`aidlc-plugin-validate.ts` の `readPluginCommands` に集約されています。`VALIDATE` と
+`BUILD` は AI-DLC 自身のコマンド名を含む不正なエントリを `manifest-commands` で拒否します。
+合成はスクリプトをプラグインの他のツールと一緒に配置します。`plugin sync` は、プラグインの
+所有記録に載るスクリプトのコマンドだけを、合成スタンプ（`plugin-compose-<plugin>.json`）の
+`commands` に記録します。これにより、コアや別のプラグインのファイルを実行することは
+ありません。`compositionIsCurrent` がこの項目を比較するので、項目の追加より前に合成した
+プロジェクトでは次の同期でコマンドが記録されます。
+
+実行するコマンドは `aidlc-plugin-commands.ts` の `pluginCommandTable` が決定します。
+スタンプ、有効なプラグインの集合（doctor と同じ `pluginsEnabled()`）、計画名を読み取り、
+名前順にプラグインを処理します。AI-DLC 自身のコマンド名（`aidlc-command.ts` の
+`CORE_COMMAND_WORDS`）、計画名、名前順で先のプラグインが取った名前はスキップします。
+無効なプラグインの空いている名前は、無効のまま登録します。どの定義が優先されるかは
+インストール済みで有効なものだけで決まり、同期の順序には依存しません。同期は双方の名前を
+示す行（`skippedCommandLine`）をスキップごとに一度出力し、スタンプの `skippedCommands`
+に記録するので、次の同期では繰り返しません。doctor は各スキップを合格行として表示します。
+
+- **ターミナル。** `aidlc <name> [args]` を実行します。`aidlc.ts` のディスパッチャ
+  `runPluginCommand` はランチャー自身のフラグの後にある最初の語を取り、AI-DLC 自身の
+  コマンドなら従来どおり解決します。プロジェクトの選択（`runtimeProjectDirFrom`）に使うのは
+  コマンド名より前の語だけです。その後のトークンは `--json` や `--project-dir` もすべて
+  スクリプトに渡します。`pluginScriptLaunch` は本人の作業ディレクトリと標準入出力で、
+  タイムアウトなしにスクリプトを起動し、終了コードをそのまま返します。無効なプラグインの
+  コマンド名なら、プラグインを有効にする `config project --plugins` コマンドを 1 行で示します
+  （ベース待ちで一時停止中ならベースを有効にします）。他の語は従来どおり未知のコマンドとして
+  エラーになります。
+- **チャット。** `/aidlc <name> [args]` はそのままエンジンに届きます。プラグインの
+  コマンド名をハーネスのスキルには登録しません。`readNextLine` はコアの先頭形式をすべて
+  調べた後、`next` 自身のフラグより先に、先頭の語をコマンド表と照合します。無効なプラグインの
+  名前も対象です。名前だけ、フラグ付き、または続く語が 1 つなら、コマンドとして確定でき、
+  `routeNext` は `--doctor` と同様に、エージェントが実行するコマンドを出力します。
+  文が続く場合は、エンジン自身の名詞と同じく `command` の読み取り手順になり、エージェントが
+  本人の意図を読み取ります。その行について `isReadOnlyNextArgv` は true（ワークフロー作業なし）、
+  `classifyTerminalCommand` は null を返すため、ハーネスが別経路でプラグインのコードを
+  実行することはありません。Kiro IDE の引数が 1 つの行は、先頭の語で判定します。
+- **ヘルプ。** `aidlc --help` の `PLUGIN COMMANDS` に、有効なコマンドがプラグインごとに
+  説明付きで表示されます。該当するコマンドがないプロジェクトでは従来どおりのヘルプが表示され、
+  エンジンライブラリは読み込まれません。
+- ホスト自身の許可プロンプトが適用されます。インストール時の事前許可リストにプラグイン
+  コマンドは含まれません。
+- プラグイン管理（`aidlc plugin validate|build|test` と今後のマーケットプレイス用の動詞）と
+  プラグインコマンドは別です。`plugin` は AI-DLC 自身の語で、管理の動詞はプラグインのコードを
+  実行せず、プラグインコマンドもプラグインを管理しません。
+
 ### プラグイン doctor 検査
 
-有効プラグインは `tools/<plugin>-doctor.ts` を提供してよいです。`/aidlc --doctor` は合成したハーネス tools ディレクトリでそのスクリプトを発見し、シェル無しで Bun から直接走らせ、`AIDLC_PROJECT_DIR`、`AIDLC_HARNESS_DIR`、`AIDLC_PLUGIN_NAME` をセットします。ネイティブインストールでは、その Bun は `BUN_BE_BUN=1` 付きで走る `aidlc` バイナリであり、スクリプトはこれを継承します。そのためスクリプトが実行する `aidlc` コマンドは代わりに Bun を起動してしまいます。検査は `aidlc` を実行するのではなく Bun の API で行ってください。無効プラグインのスクリプトは使われないままです。`harness.json` に `plugins` 選択が無いとき、入れたどのプラグインも対象です。ステージまたはスコープを所有するプラグインか、合成によって `tools/data/` の下にサイドカー（`plugin-contrib-`、`plugin-owned-`、または `plugin-compose-<plugin>.json`）を残したプラグインです。したがって、センサーやオーバーレイだけを提供するプラグインも、合成されれば発見でき、選択できます。
+有効プラグインは `tools/<plugin>-doctor.ts` を提供してよいです。`/aidlc --doctor` は合成したハーネス tools ディレクトリでそのスクリプトを発見し、シェル無しで Bun から直接走らせ、`AIDLC_PROJECT_DIR`、`AIDLC_HARNESS_DIR`、`AIDLC_PLUGIN_NAME` をセットします。ネイティブインストールでは、その Bun は `BUN_BE_BUN=1` 付きで走る `aidlc` バイナリです。バイナリと一緒に提供するプリロード（`aidlc-plugin-script-preload.ts`）が、スクリプトの実行前にこの変数を取り除きます。そのため、スクリプトが実行する `aidlc` コマンドはエンジンに届きます。起動は `aidlc-plugin-script.ts` の `pluginScriptLaunch` に集約しており、プラグインコマンドでも使います。無効プラグインのスクリプトは使われないままです。`harness.json` に `plugins` 選択が無いとき、入れたどのプラグインも対象です。ステージまたはスコープを所有するプラグインか、合成によって `tools/data/` の下にサイドカー（`plugin-contrib-`、`plugin-owned-`、または `plugin-compose-<plugin>.json`）を残したプラグインです。したがって、センサーやオーバーレイだけを提供するプラグインも、合成されれば発見でき、選択できます。
 
 スクリプトは JSON オブジェクト 1 つを stdout へ書きます。
 
@@ -265,7 +314,7 @@ fragments:                    # PROSE — spliced into the stage body
 
 **マージの意味:**
 
-- **構造面** — 対象ステージのソース frontmatter へ **集合和**。可換、順に依存しない、調整していない著者をまたいで安全。*現在実装済み:* `produces`、`consumes`（成果物 + `required` + `conditional_on`、それぞれ保つ）、`sensors`、`scopes`、`requires_stage`、`required_sections`。`adds.scopes` はガードレールを二つ運びます。スコープの識別情報ファイルがすでに入っていなければならない（`scopes/<name>.md` の無い名前は全部 SKIP の幽霊として解決する）、その入れたファイルの `plugin:` frontmatter が寄与プラグインを正確に指名しなければならない — コアステージをコアまたは他プラグインのスコープの下に置くことは、もう片方の所有者が同意していない選択意味を変え、所有は名前接頭辞規則ではなくファイルの宣言所有者から来る（ダッシュ接頭辞はプラグイン名をまたいで重なる。コアスコープは `plugin:` を宣言せず、決してマージしない）。違反エントリはマージせず drop-with-log。`adds.requires_stage` は順序辺を集合和する。成り立たない辺はマージせず drop-with-log。依存は対象以外のインストール済みステージ（コア、またはすでにディスク上にあるプラグインステージ）でなければならず、コンパイラ自身の規則で対象より前にコンパイルされなければならない。完全なピン済み番号を比べ（接頭辞、それから索引）、ピン済みの行はそのステージがフェーズディレクトリを移っても番号を保ち、ピンされていないステージだけがフェーズディレクトリから接頭辞を取る。同じ compose が足すステージはピンされておらず、そのフェーズの最大値の先へ初期設定されるので、インストール済みステージが同じフェーズ内でそれを要求することはできない（プラグインステージをコアのステージより前に並べるのは RFC #1100）。同じフェーズの新しいステージ 2 つの間では、循環を閉じない限り辺は成り立つ。スコープがスキップするステージへの辺は、コア自身のスコープ横断の辺とまったく同じく、そこでは空虚である。記録された辺は、どの compose、実行時刷新、Cursor 再インストールでも再検査される。もう成り立たない辺はステージと寄与サイドカーから外され（まだ宣言されている辺は、成り立つようになれば再びマージされる）、入ってくるランタイムが自ら宣言するようになった辺はコアへ引き渡されるので、あとの無効化がコアの辺を剥がすことは決して無い。
+- **構造面** — 対象ステージのソース frontmatter へ **集合和**。可換、順に依存しない、調整していない著者をまたいで安全。*現在実装済み:* `produces`、`consumes`（成果物 + `required` + `conditional_on`、それぞれ保つ）、`sensors`、`scopes`、`requires_stage`、`required_sections`。`adds.produces` が、すべての必須出力を `produces_kinds` で Unit 種別に対応付けている Unit 単位のステージへ出力を加えると、その出力にも既存の出力が対象とする種別のエントリが付きます。これにより、同じ Unit にステージが適用され、`review_artifact` もそれらの Unit を引き続きカバーします。このエントリがなければ出力が全種別に適用され、コンパイルがステージを拒否します。対応付けのない必須出力があるステージはすでに全種別に適用されるので、追加出力にエントリは付きません。エントリは出力と一緒に扱います。無効化時は両方を取り除き、ランタイムの刷新や Cursor の再インストールでは新しいステージから書き直します。寄与のサイドカーには出力だけを記録します。プラグインに同梱する compose フックがエントリを書けることと、エンジンに `aidlc-plugin-produces-kinds.ts` が同梱されていることの両方が必要です。エントリを取り除けない古いエンジンでは、コンパイルに失敗する出力を合成時にスキップし、ドロップを記録して残りを合成します。以前の AI-DLC でビルドしたプラグインは、これらのステージで引き続きコンパイルに失敗します。`adds.scopes` はガードレールを二つ運びます。スコープの識別情報ファイルがすでに入っていなければならない（`scopes/<name>.md` の無い名前は全部 SKIP の幽霊として解決する）、その入れたファイルの `plugin:` frontmatter が寄与プラグインを正確に指名しなければならない — コアステージをコアまたは他プラグインのスコープの下に置くことは、もう片方の所有者が同意していない選択意味を変え、所有は名前接頭辞規則ではなくファイルの宣言所有者から来る（ダッシュ接頭辞はプラグイン名をまたいで重なる。コアスコープは `plugin:` を宣言せず、決してマージしない）。違反エントリはマージせず drop-with-log。`adds.requires_stage` は順序辺を集合和する。成り立たない辺はマージせず drop-with-log。依存は対象以外のインストール済みステージ（コア、またはすでにディスク上にあるプラグインステージ）でなければならず、コンパイラ自身の規則で対象より前にコンパイルされなければならない。完全なピン済み番号を比べ（接頭辞、それから索引）、ピン済みの行はそのステージがフェーズディレクトリを移っても番号を保ち、ピンされていないステージだけがフェーズディレクトリから接頭辞を取る。同じ compose が足すステージはピンされておらず、そのフェーズの最大値の先へ初期設定されるので、インストール済みステージが同じフェーズ内でそれを要求することはできない（プラグインステージをコアのステージより前に並べるのは RFC #1100）。同じフェーズの新しいステージ 2 つの間では、循環を閉じない限り辺は成り立つ。スコープがスキップするステージへの辺は、コア自身のスコープ横断の辺とまったく同じく、そこでは空虚である。記録された辺は、どの compose、実行時刷新、Cursor 再インストールでも再検査される。もう成り立たない辺はステージと寄与サイドカーから外され（まだ宣言されている辺は、成り立つようになれば再びマージされる）、入ってくるランタイムが自ら宣言するようになった辺はコアへ引き渡されるので、あとの無効化がコアの辺を剥がすことは決して無い。
 - **散文フラグメント**（ステップ / 質問散文の `fragments`） — 宣言したアンカーでステージ本文へ継ぎ込み、`(order, plugin)` で決定論的に並べる。継ぎ込んだ各ブロックは内容ハッシュ境界で包み、アンカー / order / ハッシュは寄与サイドカーに永続するので、再合成は冪等、アップグレードしたフラグメントが以前のブロックを置き換え、散文だけのプラグインも検証できる出自を保ち、別プラグインのブロックはフック発火順に関係なく `(order, plugin)` でインターリーブする。エージェントは実行時に基底本文 + 並んだフラグメントを読む。
 - **上書きは決して無い。** 寄与は足すだけです。ステージの `lead_agent` を変え、`consumes[].required` を緩め、フィールドを外し、既存ステップ散文を置き換えることはできません。上流振る舞いを *変える* 本当の必要はフレームワーク層の判断であり、プラグイン内の静かなパッチではありません。
 
@@ -292,20 +341,20 @@ fragments:                    # PROSE — spliced into the stage body
 | Add a consume edge | `adds.consumes` | ✅ implemented |
 | Add a `requires_stage` edge | `adds.requires_stage` | ✅ implemented (the dependency must compile before the target — a lower full pinned number, or an earlier phase for a stage not yet pinned; violations are dropped-with-log) |
 | Put an existing stage under a plugin scope | `adds.scopes` for a core stage (own-plugin scopes only; installed identity file required); `include_stages:` on the scope for a stage of the plugin's base (section 7) | ✅ implemented |
-| Inject phase policy / guardrails | ship `memory/phases/<p>.md` into the default-space seed (§7) | ⏳ deferred (not yet projected) |
+| 独自ルールやフェーズ方針を追加 | `memory/rules.md`（全ステージ）と `memory/phases/<p>.md`（特定のフェーズ）。各スペースのルールファイルに、プラグインが所有するセクションとして 1 つずつ反映（§7） | 実装済み |
 | Enrich a core persona (a collaboration bullet, a mandatory anchor) | `contributions/agents/<agent>.md` with `fragments` at `in:<H2>`, `after-preflight` or `end-of-body` | ✅ implemented (prose only; `adds.*` is refused with an advisory drop) |
 
 ## 7. 方法 / ルール、エージェント、ナレッジ、スコープ、起動
 
 この節は、新しいステージ + 寄与の継ぎ目を超えた面です。著者が誤導されないよう状態を明示します。
 
-**方法 / ルール → メモリの種** *（⏳ 先送り）。* フレームワークのルール層はスペースごとの **memory** 木（`aidlc/spaces/<space>/memory/{org,team,project}.md`、`phases/<phase>.md`）で、`core/memory/` から初期設定します。設計は、プラグインが `memory/phases/<p>.md` を寄与し、その種へ集合和することです。パッケージャはまだプラグインの `memory/` 木を投影しないので、現在効果はありません。
+**方法 / ルール: プラグイン独自のルール。** プラグインは、プラクティスのルールを文章で提供します。全ステージ向けは `memory/rules.md` に、特定のフェーズ（ideation、inception、construction、operation）向けは `memory/phases/<phase>.md` に置きます。マニフェストの `aidlc.rulesLevel`（`org`、`team`、`project`）で、`rules.md` の反映先を指定します。インストール先では `aidlc engine plugin sync` または `aidlc engine plugin select` の `--rules-level <plugin>=<level>` で別のレベルを選べます。プラグイン名の一覧を渡さずに select を実行すると、レベルだけを変えます。質問は表示せず、無人インストールでは既定値を使います。選択はプロジェクトごとに 1 つの `aidlc/plugin-rules/<plugin>.json` に記録し、そのプロジェクト内の全ハーネスが読み取り、チームのクローン間で共有します。plugin sync は各ファイルを、プラグインが所有する 1 つのセクションとして、全スペースの対応するルールファイル（`aidlc/spaces/<space>/memory/<level>.md`、`phases/<phase>.md`）の末尾へ書き込みます。`## Rules from the <plugin> plugin` の見出し、ステージへの寄与と同じフラグメントマーカー、このセクションはプラグインの所有でチーム自身のルールは `team.md` に書く旨の 1 行、ルール本文が入ります。プラグインの見出しは 1 段下げ、最上位でも `###` にします。チーム向けの書き込み処理（プラクティス発見のセクション書き換え、ラーニングループの追記）はその見出しで止まり、セクション内へ書き込みません。手で編集した内容は次の同期で置き換えられます。各ステージではファイルの残りと一緒にエージェントへ届き、厳格加算のままなので上書きは起こりません。validate は `## Guard Policy` と、AI-DLC がルールファイルから読む設定フィールド（`Mode`、`Methodology`、`Ordering`）を拒否します。プラグインが出荷できるのはルールであり、設定の固定はできません。plugin select または `aidlc config project --plugins` で無効にすると、全スペースから専用セクションを取り除き、反映先のレベルは保持します。有効に戻すと、次の合成（セッション開始時、Kiro CLI と opencode では `plugin sync`）で復元します。新規スペースには最初から反映されます。コピー経路での刷新は既定スペースの `org.md` とフェーズファイルを置き換えるため、次の合成で書き直すまで doctor の Composed plugin surface 行に欠落したセクションが表示されます。初回の反映や反映先の移動では、配置先を一度だけ通知します。セッション開始時の通知は、次にエージェントが応答する手順で表示されます。doctor のルールドリフト行では、プラグインのセクションに `(plugin <name>)` が付きます。
 
 **エージェント** *（✅ 投影 + 合成）。* プラグインは新しいペルソナを `agents/<plugin>-<role>-agent.md` の下へ提供し、frontmatter の `name` はファイル名ステム、`plugin: <plugin>` です。compose はコアやほかのプラグインを壊さずに `<harness>/agents/` へコピーします。同一ファイルは冪等スキップ、同じ行き先の違う中身は drop-logged です。OpenCode では、compose はさらに `mode: subagent`、`permission.task: deny`、OpenCode 妥当な model / memory frontmatter 付きのネイティブ `.opencode/agents/` 双子を出します。Kiro では、compose は `.kiro/agents/` ペルソナから未対応の `disallowedTools: Task` 行を外し、Kiro のネイティブエージェントツール設定がネスト委譲を使えないままにします。違う `disallowedTools` 値は drop-logged で、ペルソナはコピーしません。再 compose は、投影前 composer からの正確で変わっていない同じプラグインコピーのときだけ、既存ペルソナを移行します。編集済みまたは他者のファイルは no-clobber 振る舞いを保ちます。すでに合成した未対応値はその場に残り、再 compose 前に外すファイルを指名する劣化した診断を出します。
 
 プラグインは `contributions/agents/<agent>.md`（§6）を通じて **コア** のペルソナを豊かにすることもできます。散文フラグメントだけで、`<harness>/agents/<agent>.md` の `in:<H2>`、`after-preflight`、`end-of-body` に継ぎ込み、エージェント slug の下で寄与サイドカーに記録し、無効化時にはステージのフラグメントとまったく同じく剥がします。同じフラグメントは、ハーネスがそのペルソナをディスパッチするどのファイルにも届くので、指示はどのハーネスでもエージェントに届きます。Markdown ペルソナ（エンジン名簿、そして Claude Code、Cursor、Kiro IDE ではネイティブエージェント。Kiro CLI のエージェント JSON はそこからプロンプトを読み込む）に加え、パッケージャがそこから作るハーネスネイティブの双子です。Codex のエージェント TOML の `developer_instructions` 文字列（フラグメントの本文を TOML 向けにエスケープしたもの）、OpenCode の `.opencode/agents/` と Copilot の `.github/agents/` のネイティブエージェント、そして Kiro IDE ではツール権限を除いたペルソナ（`.kiro/aidlc-common/personas/<agent>.md`。ステージがインラインで読むエージェントについて、そこでエンジン名簿が指名するファイル）です。doctor はこれらのファイルをそれぞれ検査し、刷新はそれぞれへフラグメントを再適用し、無効化と prune はそれぞれから剥がします。
 
-Kiro CLI、Codex、OpenCode では、エンジン名簿の Markdown ペルソナは `mode: inline` にだけ使えます。ネイティブディスパッチはさらにハーネスごとのディスパッチ面が要ります。Kiro CLI では手書き agent-v1 JSON に加えコンダクターの `trustedAgents` 一覧への登録、Codex ではエージェント設定 TOML（提供の `aidlc-*-agent.toml` 形）、OpenCode ではネイティブ `.opencode/agents/` サブエージェントファイル。`kiro-ide` の行（Kiro IDE と Kiro CLI v3）は代わりに入れたエージェント Markdown 自身をディスパッチしますが、`tools:` が空でなく、`permissions.rules` が、effect が `allow`、`ask`、`deny` のいずれかである整った `capability` / `effect` / `match` エントリの空でない一覧であるときに限ります（コア自身のペルソナは 3 つとも持ちます）。空の permissions、欠けたまたは空の rules、壊れたエントリ、それ以外の effect は拒否します。だから compose は、ディスパッチトポロジ（リードとサポートの `mob`、`pipeline`、`subagent`。どのゲート付きステージでもモードに関係なく `reviewer:`）が、完全な入れたディスパッチ面の無いエージェントを指名するプラグインステージを拒否し、ステージ、エージェント、手当てを compose drops ログに記録します。Kiro CLI では JSON と `trustedAgents` 登録を独立に検査します。片方だけでもステージを拒否します。Kiro IDE では IDE 経路は `aidlc.json` を読まず、compose がプラグイン自身のエージェントにその面を自分で与えます。プラグインが提供する各エージェントへ、インストールが `.kiro/tools/data/plugin-agent.md` に保持する行（固有の役割を持たないペルソナの `tools`、`includeMcpJson`、`permissions`。そのシェル deny を含む）を足します。足すのはエージェントが宣言していない各キーで、`tools` の行はそれらの permissions と並べるときだけ足します。リードがインラインで読むために、それらの行を除いたペルソナを `.kiro/aidlc-common/personas/<agent>.md` へ書き、エージェントをディスパッチするステージは自分が書いたコピーで判定します。プラグインが提供しないエージェントは、引き続き入れた `.md` に両方のブロックを書くか、ステージを `mode: inline` に変える必要があります。Kiro CLI では同じファイルがペルソナの 2 つのプロンプト行（`tools`、`includeMcpJson`）を保持し、それはどのプラグインエージェントも受け取ります。その agent-v1 JSON と `trustedAgents` エントリは手書きのままです。これらの行は、それらを書く AI-DLC でビルドしたプラグインに届きます（compose フックはプラグインの中に入って出荷されます）。OpenCode では、ネイティブ双子発行を生き延びるプラグイン提供ペルソナ（閉じた frontmatter、投影不能な `disallowedTools` が無い）がその面として数えます。Kiro CLI と Codex の面は常に手書きなので、プラグイン自身のファイルはそれらの検査を満たしません。欠けた面を手で書いて compose を再実行するとステージを受け付けます。Markdown ペルソナは、それを使う受け付けたどのインラインステージ向けにも合成されたままです。
+Kiro CLI、Codex、OpenCode では、エンジン名簿の Markdown ペルソナは `mode: inline` にだけ使えます。ネイティブディスパッチはさらにハーネスごとのディスパッチ面が要ります。Kiro CLI では手書き agent-v1 JSON に加えコンダクターの `trustedAgents` 一覧への登録、Codex ではエージェント設定 TOML（提供の `aidlc-*-agent.toml` 形）、OpenCode ではネイティブ `.opencode/agents/` サブエージェントファイル。`kiro-ide` の行（Kiro IDE と Kiro CLI v3）は代わりに入れたエージェント Markdown 自身をディスパッチしますが、`tools:` が空でなく、`permissions.rules` が、effect が `allow`、`ask`、`deny` のいずれかである整った `capability` / `effect` / `match` エントリの空でない一覧であるときに限ります（コア自身のペルソナは 3 つとも持ちます）。空の permissions、欠けたまたは空の rules、壊れたエントリ、それ以外の effect は拒否します。だから compose は、ディスパッチトポロジ（リードとサポートの `mob`、`pipeline`、`subagent`。どのゲート付きステージでもモードに関係なく `reviewer:`）が、完全な入れたディスパッチ面の無いエージェントを指名するプラグインステージを拒否し、ステージ、エージェント、手当てを compose drops ログに記録します。Kiro CLI では JSON と `trustedAgents` 登録を独立に検査します。片方だけでもステージを拒否します。Kiro IDE では IDE 経路は `aidlc.json` を読まず、compose がプラグイン自身のエージェントにその面を自分で与えます。プラグインが提供する各エージェントへ、インストールが `.kiro/tools/data/plugin-agent.md` に保持する行（固有の役割を持たないペルソナの `tools`、`includeMcpJson`、`resources`、`permissions`。そのシェル deny を含む）を足します。足すのはエージェントが宣言していない各キーで、`tools` の行はそれらの permissions と並べるときだけ足します。`resources` は共有ナレッジファイルを指します。これにより、独自の `file://` リソースを宣言しないサブエージェントに Kiro が渡すコンダクターのスキルファイルを、委譲先が読み込まずに済みます。エージェントが自身の `resources` を宣言している場合、その内容を維持します。`file://` のエントリがなければコンダクターのファイルを受け取ります。リードがインラインで読むために、それらの行を除いたペルソナを `.kiro/aidlc-common/personas/<agent>.md` へ書き、エージェントをディスパッチするステージは自分が書いたコピーで判定します。プラグインが提供しないエージェントは、引き続き入れた `.md` に両方のブロックを書くか、ステージを `mode: inline` に変える必要があります。Kiro CLI では同じファイルがペルソナの 2 つのプロンプト行（`tools`、`includeMcpJson`）を保持し、それはどのプラグインエージェントも受け取ります。その agent-v1 JSON と `trustedAgents` エントリは手書きのままです。これらの行は、それらを書く AI-DLC でビルドしたプラグインに届きます（compose フックはプラグインの中に入って出荷されます）。OpenCode では、ネイティブ双子発行を生き延びるプラグイン提供ペルソナ（閉じた frontmatter、投影不能な `disallowedTools` が無い）がその面として数えます。Kiro CLI と Codex の面は常に手書きなので、プラグイン自身のファイルはそれらの検査を満たしません。欠けた面を手で書いて compose を再実行するとステージを受け付けます。Markdown ペルソナは、それを使う受け付けたどのインラインステージ向けにも合成されたままです。
 
 `agent-team` はスキーマ予約ですが実行時消費者が無いので、compose はどのハーネスでもそれを選ぶプラグインステージを、黙ってインラインとして扱わず拒否します。インストール済みステージパーサが使えなければ、Kiro / Codex / OpenCode の compose は fail-close します。明示 `mode: inline` スカラーがあり `reviewer:` が無いステージだけを受け付けます（引用スカラー形は認識する）。no-clobber アップグレードは古いフックが合成したステージを外せないので、これらのディスパッチ検査に落ちる既存ステージはディスクに残りますが、手当てを指名する劣化した health 行を出します。
 
@@ -317,7 +366,7 @@ Kiro CLI、Codex、OpenCode では、エンジン名簿の Markdown ペルソナ
 
 **コンポーザーの選別（`ars:`）。** 適応コンポーザーの期待値の選別は、ステージごとのコスト事前値を `tools/data/ars-priors.json` から読みます。このファイルはすべてのコアステージを指名し、それ以外は何も指名しないので、プラグインステージは以前、`aidlc-graph ars` の出力で `no-prior` 行（「選別不能」）になっていました。プラグインステージは同じ 4 つの事実を自身の frontmatter の `ars:` ブロック（`targets` と `cost`、任意で `role` と `project_types`）で宣言します。これはステージスキーマで（したがって `aidlc-plugin-validate` で）検証され、グラフノードへそのままコンパイルされ、事前値ファイルにその slug のエントリが無いときは常に `ars` サブコマンドが読みます。提供エントリが常に勝つので、コアの選別は変わりません。各選別行は `priorSource`（`shipped` | `stage` | `null`）を運びます。[Stage Definition](15-stage-definition.md) の § `ars` を参照してください。
 
-**`plugin.json` の `aidlc.contributes`。** VALIDATE はブロックを読み、未知キーを拒否し、いま投影するどのサブツリーにも正確な正規値を要求します。BUILD と TEST は同じ所見で止まり、直接発行は出力を置き換える前にもう一度パス契約を断言します。emitter はまだ任意マニフェストパス経由ではなくディレクトリ慣例でバイトを発見します。設定可能なルーティングは先送りのままです。投影が存在するまで `memory` は拒否します。`aidlc.lock.json` 読みもありません。composer は現在ロックファイルから何も解決しません。
+**`plugin.json` の `aidlc.contributes`。** VALIDATE はブロックを読み、未知キーを拒否し、いま投影するどのサブツリーにも正確な正規値を要求します。BUILD と TEST は同じ所見で止まり、直接発行は出力を置き換える前にもう一度パス契約を断言します。emitter はまだ任意マニフェストパス経由ではなくディレクトリ慣例でバイトを発見します。設定可能なルーティングは先送りのままです。`memory` は `memory/` であれば受け入れます（§7）。`aidlc.lock.json` 読みもありません。composer は現在ロックファイルから何も解決しません。
 
 ## 8. マルチテナントのガード
 
@@ -372,7 +421,7 @@ AIDLC_PLUGIN_ROOT="$PLUGIN_ROOT" AIDLC_PROJECT_DIR="<project>" \
 
 **作業例 — 混成フリート横断の test-pro。** プラットフォームチームは `test-pro` を一度公開します（リポジトリを検証し、`aidlc-plugin-build.ts` で対応ハーネス投影を各々ビルドし、`aidlc-plugin-test.ts` で使い捨て導入候補に対して各投影をテストし、`<plugin>--v<version>` タグを押し、生成したマーケットプレイスメタデータを公開）。Claude チームは `/plugin install`。Codex チームは `codex plugin add`（信頼を一度承認）。Kiro チームは `git pull` + 上のように composer を明示実行。どの場合も composer は test-pro の新しいステージ 2 つ **と** `build-and-test` / `nfr-requirements` / `nfr-design` / `performance-validation` への寄与をマージします。同じ拡張された 35 ステージ（コア 33 と test-pro の 2）の構成となり、doctor にも合格します。ハーネス投影 7 すべて（Claude、Codex、Cursor、Kiro CLI、Kiro IDE、opencode、GitHub Copilot）で検証済みです。
 
-**Status.** 実装し検証済み: `number` / `name` / `plugin` / `when` / `ars` のスキーマ支援（`aidlc-stage-schema.ts`）。ステージが書くコンポーザー事前値（`ars:` をノードへコンパイルし、提供事前値ファイルが指名しない slug について `aidlc-graph ars` が読む）。ソースの `plugin` 所有情報のコンパイル側持ち越し（コアはフィールドを省く）。`harness.json` + `select-plugins` 経由の導入時選択（ステージした再生成、共有トランザクションのコミット / ロールバック、監査検証、全グラフ永続、フィルタ済み実行時読み込み、閉包検査、ランナー刈り込み、doctor 行、compose advisory drop を含む）。有界 fail-loud 実行の選択認識 `tools/<plugin>-doctor.ts` 検査。スタンドアロンオフライン執筆ツール `aidlc-plugin-create.ts`、`aidlc-plugin-validate.ts`、`aidlc-plugin-build.ts`、`aidlc-plugin-test.ts`（決定論足場、同梱 compose フックテンプレート、マニフェスト導出ハーネス対象データ、正規寄与パス検証、プラグイン / ハーネス結び出力マーカー付き）。同じツールへ委ねるトップレベル `aidlc plugin validate|build|test` 経路。コンパイル済みバイナリは compose テストのフックとグラフの子を Bun として実行します。証拠付き Claude / Codex インベントリと Kiro 現行ルートフォールバック。決定論的合成スタンプ、インストール済みと合成済みの比較器全体、トランザクション集約 sync、所有安全な明示 prune。プラグイン名前空間のステージ / スコープランナー生成。共有パッケージャ / スタンドアロン emitter（発見したどのハーネス投影も）。プラグイン `stages/`、`scopes/`、`agents/`、`knowledge/`、`sensors/`、`tools/` の投影と no-clobber compose。ハーネス非依存 compose フック（`scripts/plugin-hooks-template/compose.ts`）。再利用 `tests/harness/plugin-kit.ts` のビルド、共有 compose サブプロセス / drop 読み、委譲内容検証、ライブ呼び出しヘルパ。`produces` / `consumes` / `sensors` / `scopes`（自プラグイン、入れたファイルガード付き） / `requires_stage`（順序ガード付き、compose、刷新、Cursor 再インストールで再検査） / `required_sections` + 散文フラグメント（内容ハッシュ、冪等、順決定論）の寄与の接続点。ガードは `tests/unit/t242-plugin-state.test.ts`（インベントリフィクスチャ、ハッシュ、比較器、ロールバック、prune）、`tests/integration/t188-plugin-compose.serial.test.ts`（compose 仕組み）、`tests/integration/t224-plugin-selection.test.ts`（選択）、`tests/integration/t300-plugin-kit.test.ts`（再利用キット）、`tests/integration/t327-plugin-author-routes.test.ts`（トップレベル執筆経路）、`tests/unit/t-native-plugin-test.test.ts`（ネイティブインストールでの `aidlc plugin test`）、`tests/unit/t314-plugin-validate.test.ts`（オフラインバリデータ）、`tests/unit/t315-plugin-build.test.ts`（隔離バイト一致ビルダ）、`tests/unit/t316-plugin-test.test.ts`（隔離候補 compose 層）、`tests/unit/t317-plugin-create.test.ts`（隔離ツールチェーン全体足場）、`tests/unit/t313-plugin-doctor-checks.test.ts`（doctor ランナー）、`tests/unit/t354-plugin-dependencies.test.ts`（ベースを先に、保留の行、任意の順のフック）、各プラグイン自身の `tests/`（内容。統合層へ配線）。トップレベルの `aidlc plugin create` 経路は RFC #723 のセクション 2e へ先送りのまま。`aidlc-plugin-test --dist` はサポートされない。**先送り / まだ配線していない:** プラグイン `memory/` サブツリーの投影 / マージと設定可能な `aidlc.contributes` ルーティング。`when:` 述語評価（解析するがエンジン消費者無し）。マージした `required_sections` の機械強制（フィールドはマージ + 検証するがコンパイル済みノードへ届かず、提供 required-sections センサーは期待をテンプレートから導く — 宣言節が欠けてもステージはまだ落ちない）。`after-questions` フラグメントアンカー（`locateAnchor` にケースが無い — "unknown anchor" を drop-log。`after-step:<n>` を使う）。どのロックファイルの読み（ベースプラグインの版はインストールされているものから読む。§8）。NEW slug の初回の番号割り当ては依存辺を考慮した処理です。最初のコンパイルは各フェーズの新しいステージのバッチを自分の `requires_stage` 辺で並べ（同順位は書いた `number:` ヒント、それから slug）、その順で次の空き連続索引を割り当てます。エンジンが番号値をすべて所有します（著者は主張しないので、調整していないプラグインは衝突できない）。複数ステージプラグインの部分 DAG はファイル名に関係なく流れ順で初期設定し、すでにピンした行は JSON 値を保ちます。書いた `name:` が新しい slug の表示名を初期設定します。
+**Status.** 実装し検証済み: `number` / `name` / `plugin` / `when` / `ars` のスキーマ支援（`aidlc-stage-schema.ts`）。ステージが書くコンポーザー事前値（`ars:` をノードへコンパイルし、提供事前値ファイルが指名しない slug について `aidlc-graph ars` が読む）。ソースの `plugin` 所有情報のコンパイル側持ち越し（コアはフィールドを省く）。`harness.json` + `select-plugins` 経由の導入時選択（ステージした再生成、共有トランザクションのコミット / ロールバック、監査検証、全グラフ永続、フィルタ済み実行時読み込み、閉包検査、ランナー刈り込み、doctor 行、compose advisory drop を含む）。有界 fail-loud 実行の選択認識 `tools/<plugin>-doctor.ts` 検査。スタンドアロンオフライン執筆ツール `aidlc-plugin-create.ts`、`aidlc-plugin-validate.ts`、`aidlc-plugin-build.ts`、`aidlc-plugin-test.ts`（決定論足場、同梱 compose フックテンプレート、マニフェスト導出ハーネス対象データ、正規寄与パス検証、プラグイン / ハーネス結び出力マーカー付き）。同じツールへ委ねるトップレベル `aidlc plugin validate|build|test` 経路。コンパイル済みバイナリは compose テストのフックとグラフの子を Bun として実行します。証拠付き Claude / Codex インベントリと Kiro 現行ルートフォールバック。決定論的合成スタンプ、インストール済みと合成済みの比較器全体、トランザクション集約 sync、所有安全な明示 prune。プラグイン名前空間のステージ / スコープランナー生成。共有パッケージャ / スタンドアロン emitter（発見したどのハーネス投影も）。プラグイン `stages/`、`scopes/`、`agents/`、`knowledge/`、`sensors/`、`tools/` の投影と no-clobber compose。ハーネス非依存 compose フック（`scripts/plugin-hooks-template/compose.ts`）。再利用 `tests/harness/plugin-kit.ts` のビルド、共有 compose サブプロセス / drop 読み、委譲内容検証、ライブ呼び出しヘルパ。`produces` / `consumes` / `sensors` / `scopes`（自プラグイン、入れたファイルガード付き） / `requires_stage`（順序ガード付き、compose、刷新、Cursor 再インストールで再検査） / `required_sections` + 散文フラグメント（内容ハッシュ、冪等、順決定論）の寄与の接続点。ガードは `tests/unit/t242-plugin-state.test.ts`（インベントリフィクスチャ、ハッシュ、比較器、ロールバック、prune）、`tests/integration/t188-plugin-compose.serial.test.ts`（compose 仕組み）、`tests/integration/t224-plugin-selection.test.ts`（選択）、`tests/integration/t300-plugin-kit.test.ts`（再利用キット）、`tests/integration/t327-plugin-author-routes.test.ts`（トップレベル執筆経路）、`tests/unit/t-native-plugin-test.test.ts`（ネイティブインストールでの `aidlc plugin test`）、`tests/unit/t314-plugin-validate.test.ts`（オフラインバリデータ）、`tests/unit/t315-plugin-build.test.ts`（隔離バイト一致ビルダ）、`tests/unit/t316-plugin-test.test.ts`（隔離候補 compose 層）、`tests/unit/t317-plugin-create.test.ts`（隔離ツールチェーン全体足場）、`tests/unit/t313-plugin-doctor-checks.test.ts`（doctor ランナー）、`tests/unit/t354-plugin-dependencies.test.ts`（ベースを先に、保留の行、任意の順のフック）、各プラグイン自身の `tests/`（内容。統合層へ配線）。トップレベルの `aidlc plugin create` 経路は RFC #723 のセクション 2e へ先送りのまま。`aidlc-plugin-test --dist` はサポートされない。**先送り / まだ配線していない:** 設定可能な `aidlc.contributes` ルーティング。`when:` 述語評価（解析するがエンジン消費者無し）。マージした `required_sections` の機械強制（フィールドはマージ + 検証するがコンパイル済みノードへ届かず、提供 required-sections センサーは期待をテンプレートから導く — 宣言節が欠けてもステージはまだ落ちない）。`after-questions` フラグメントアンカー（`locateAnchor` にケースが無い — "unknown anchor" を drop-log。`after-step:<n>` を使う）。どのロックファイルの読み（ベースプラグインの版はインストールされているものから読む。§8）。NEW slug の初回の番号割り当ては依存辺を考慮した処理です。最初のコンパイルは各フェーズの新しいステージのバッチを自分の `requires_stage` 辺で並べ（同順位は書いた `number:` ヒント、それから slug）、その順で次の空き連続索引を割り当てます。エンジンが番号値をすべて所有します（著者は主張しないので、調整していないプラグインは衝突できない）。複数ステージプラグインの部分 DAG はファイル名に関係なく流れ順で初期設定し、すでにピンした行は JSON 値を保ちます。書いた `name:` が新しい slug の表示名を初期設定します。
 
 ## 10. 不変条件
 

@@ -75,7 +75,10 @@ test-pro/
       "scopes": "scopes/",            // NEW scope identities
       "knowledge": "knowledge/",      // methodology knowledge for agents
       "sensors": "sensors/",          // sensor manifests
-      "tools": "tools/"               // runnable sensor + doctor scripts
+      "tools": "tools/"               // runnable sensor, doctor, and command scripts
+    },
+    "commands": {                     // optional: commands people run as `aidlc <name>` (§4)
+      "test-pro-report": { "script": "tools/test-pro-report.ts", "description": "Print the coverage report" }
     }
   }
 }
@@ -87,7 +90,7 @@ VALIDATE、BUILD、TEST は、`"stages": "custom-stages/"` のような代替を
 省くのではなく拒否します。
 `tools` は CLI スクリプトをハーネスの `tools/` ディレクトリへ着地させるため、プラグインは
 **実行可能なセンサー**（マニフェストを `sensors/` に、スクリプトを `tools/` に）と、任意の
-doctor 検査を出荷できます。
+doctor 検査に加え、独自コマンドのスクリプトも出荷できます（下の `commands`）。
 テストとフィクスチャは、`tools/` の中ではなく、プラグインのトップレベルの `tests/`
 ディレクトリに置いてください。合成は `tools/tests/`、`tools/__tests__/`、`tools/fixtures/`
 配下のファイルと、隣接する `*.test.ts` / `*.spec.ts` のファイルを落とし、`/aidlc --doctor` が
@@ -98,8 +101,7 @@ doctor 検査を出荷できます。
 `overlays` は特別です。その正規のディレクトリは `contributions/` であり、そのファイルは
 プリミティブなサブツリーとしてコピーされるのではなく、マージによって消費されます。
 
-`memory` の投影は引き続き延期されています。`contributes.memory` はまだ宣言しないで
-ください。既定スペースのメソッドシードのマージが出荷されるまで、作成ツールがそれを拒否します。
+`memory`（正規パスは `memory/`）にはプラグイン独自のルールを置きます。`rules.md` と `phases/<phase>.md` を使い、`rules.md` の反映先は `aidlc.rulesLevel` で指定します（§4 のメソッド／ルール）。
 
 あなたのプラグインが使うキーだけを出荷してください。`test-pro` は支援エージェント、
 プラグインのスコープ、エージェントごとの手法ナレッジを出荷しますが、リードには引き続き
@@ -138,6 +140,10 @@ doctor 検査を出荷できます。
 **相対的な**順序です — が、絶対値がグラフへ着地することは決してなく、ステージを挿入しても
 コアの番号が振り直されることはなく、あなたが範囲を要求することもありません（だからこそ、
 調整していない 2 つのプラグインが番号で衝突することはありえません）。
+
+Unit ごとに実行するステージ（`for_each: unit-of-work`）は、番号にかかわらず該当する Unit と一緒に実行します。構築ステージが `requires_stage: [code-generation]` を宣言すると、番号は `ci-pipeline` より後の `3.8` になりますが、各 Unit では自身のコード生成の直後に実行します。コアの Unit 単位のステージと同様に、承認はビルドとテストより前に行い、チームの最後の Unit がビルドとテストへ進めます（[ステージ定義](../reference/15-stage-definition.md#for_each)）。このステージは、全 Unit の後にインテントにつき一度実行するステージ（例として `build-and-test`）には依存できません。コンパイルがその依存関係を拒否します。
+
+プラグインをインストールする前に始めた作業には、そのステージの Stage Progress 行がありません。該当ステージに初めて達したとき、エンジンはフェーズ内で先行するステージの行の後ろに、その行を書き込みます。
 
 ステージをスコープへ結び付けるには `scopes:` を使います（それ以外の場所では SKIP です）。
 任意で `when:` の述語も宣言できます。`test-pro-full-suite` は、上流の生成者が計画に載って
@@ -196,15 +202,15 @@ adds:                         # STRUCTURAL — set-unioned into the stage node
     - "Testability Requirements"          # declared; not enforced today (below)
     - "Coverage Targets"
 fragments:                    # PROSE — spliced into the stage body
-  - anchor: after-step:6
+  - anchor: after-step:5
     order: 100
 ---
 
-## fragment: after-step:6
+## fragment: after-step:5
 
-### Step 6b (test-pro): Capture testability NFRs
+### Step 5b (test-pro): Capture testability NFRs
 
-…prose the agent will see, appended after the target stage's Step 6…
+…prose the agent will see, appended after the target stage's Step 5…
 ```
 
 追加できるもの（すべて加法的 — 設計上、**上書きや削除はできません**）。「ステータス」は、
@@ -212,7 +218,12 @@ fragments:                    # PROSE — spliced into the stage body
 §5／§8 を映しています — 実装するか降格するかであって、静かな no-op にはしません）。
 
 - `adds.produces` / `adds.consumes` / `adds.sensors` — ✅ 対象ステージのソースの
-  フロントマターへ集合和として取り込まれます。
+  フロントマターへ集合和として取り込まれます。`produces_kinds` ですべての必須出力を
+  Unit 種別へ対応付ける Unit 単位のステージ（現在は functional-design と infrastructure-design）
+  では、追加出力にも既存の出力が対象とする種別のエントリが付き、実行対象の Unit は変わりません。
+  エントリを自分で書く必要はありません。合成フックはプラグインに同梱されるため、このリリース
+  以降でビルドしたプラグインが必要です。`aidlc plugin build <harness>` で再ビルドして配置し
+  直してください。これより古いエンジンでは、その出力をドロップとして記録し、残りを合成します。
 - `adds.required_sections` — ✅ ステージの `required_sections` へマージされます。ただし
   **今日は機械的に強制されません**。フィールドは書かれ検証もされますが、コンパイル済みの
   グラフノードには届かず、出荷される `required-sections` センサーは期待値をテンプレートから
@@ -345,8 +356,7 @@ consume のレコードは `artifact`、`required`、任意の `conditional_on` 
 ## 4. 他のプリミティブのパッケージング
 
 `test-pro` は、ステージ、コントリビューション、センサー、支援エージェント、スコープ、手法の
-ナレッジを出荷します。より充実したプラグインは、後にメソッド／ルールも加えられます。
-メモリの投影は引き続き延期されています（doc 18 §9 のステータス）。
+ナレッジを出荷します。プラグイン独自のルールも出荷できます（下のメソッド／ルール）。
 
 - **エージェント。** `plugin:` を設定した `agents/<plugin>-<role>-agent.md` を置きます。
   プラグインの接頭辞がコアの `aidlc-` のファイル名接頭辞を置き換え、ファイル名の語幹は
@@ -359,14 +369,14 @@ consume のレコードは `artifact`、`required`、任意の `conditional_on` 
   OpenCode の合成では、ネイティブの `.opencode/agents/` サブエージェントの片割れも作成し、
   入れ子の `task` 委譲を拒否します。[エージェントを追加する](03-adding-an-agent.md) を
   参照してください。
-  Kiro IDE と Kiro CLI v3（`kiro-ide` の投影）では、合成があなたのエージェントに、AI-DLC 自身の
+  Kiro IDE と Kiro CLI v3（`kiro` でビルドする Kiro の投影）では、合成があなたのエージェントに、AI-DLC 自身の
   ペルソナが持つツール、MCP サーバー、ルールを与えます。そのため、Kiro の `tools:` と
   `permissions:` はエージェントに書かないでください（Claude Code は `tools:` の行を許可リストとして
   読んでしまいます）。あなたのステージはそれをディスパッチできます。aidlc エージェントがそれに作業を
   渡す前に、Kiro は本人に確認します。各 MCP 呼び出しの前に確認するのと同じく、本人が Always allow を
   選ぶまで確認は続きます（aidlc エージェントは AI-DLC 自身のペルソナだけを名前で許可しています）。
   これには、このリリース以降でビルドしたプラグインが必要です。ビルドし直して、もう一度置いてください。
-  Kiro CLI V2（`kiro` の投影）では、ステージがディスパッチするプラグインのエージェントに、手書きの
+  Kiro CLI V2（`kiro-v2` でビルドする Kiro CLI (V2) の投影）では、ステージがディスパッチするプラグインのエージェントに、手書きの
   エージェントファイル `.kiro/agents/<agent>.json`（agent-v1 JSON で、使う各 MCP サーバーを `tools` の中で
   `@<server>` として名指しします）と、`.kiro/agents/aidlc.json` の
   `toolsSettings.subagent.trustedAgents` にあるそのエージェントの信頼エントリが必要です。V3 と
@@ -386,13 +396,16 @@ consume のレコードは `artifact`、`required`、任意の `conditional_on` 
   死んだまま着地させることはありません。センサーは `sensors:` で自分のステージへ、または
   コントリビューションの `adds.sensors` でコアステージへ結び付けます。
   [センサー](06-sensors.md) を参照してください。
-- **メソッド／ルール。** *(⏳ 延期。)* 将来の `contributes.memory` の面が、
-  `memory/phases/<phase>.md` と `memory/{org,team,project}.md` を、既定スペースのメソッド
-  シード（`aidlc/spaces/default/memory/`）へマージします。パッケージャーと合成フックは、まだ
-  そのサブツリーを投影しません。ビルドがそれを省いたまま成功を報告しないよう、作成ツールは
-  その宣言を拒否します。`rules/` ディレクトリは出荷し**ないで**ください — そのパスはもう
-  読まれません（ルール層はスペースごとのメモリへ移りました）。
-  [ルールとループ](05-rules-and-the-loop.md) を参照してください。
+- **メソッド／ルール。** プラクティスのルールを文章で書き、全ステージ向けは
+  `memory/rules.md` に、特定のフェーズ向けは `memory/phases/<phase>.md` に置きます。
+  `"aidlc": {"rulesLevel": "team"}`（または `org`、`project`）で `rules.md` の反映先を
+  指定します。plugin sync は全スペースの該当ファイルの末尾に、プラグインが所有する
+  セクションとして各ファイルを書き込みます。元の見出しは 1 段下げます。
+  利用者は `/aidlc plugin select --rules-level <plugin>=<level>` で反映先を移せます。
+  `## Guard Policy` や設定行（`Mode:`、`Methodology:`、`Ordering:`）は書かないでください。
+  プラグインはルールを出荷できても設定を固定できないため、validate が拒否します。
+  `rules/` ディレクトリも出荷しないでください。このパスは読み込まれません。
+  [ルールとループ](05-rules-and-the-loop.md) と [プラグインの仕組み](../reference/18-plugin-mechanism.md) の §7 を参照してください。
 - **ナレッジ。** エージェントごとの**手法**ナレッジを `knowledge/<agent-slug>/` の下へ
   出荷します。フレームワークが出荷する `<harness>/knowledge/` ツリーへ投影され、そのエージェントが
   ステージをリードまたは支援するときに読み込まれます。注意: **領域／チームのナレッジ**
@@ -431,16 +444,16 @@ doctor の発見は、インストール済みプラグインの同一性を、�
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-const root = join(
-  process.env.AIDLC_PROJECT_DIR ?? process.cwd(),
-  process.env.AIDLC_HARNESS_DIR ?? ".claude",
-);
+const harnessDir = process.env.AIDLC_HARNESS_DIR ?? ".claude";
+const root = join(process.env.AIDLC_PROJECT_DIR ?? process.cwd(), harnessDir);
+// The person's entry in this harness: Codex's is $aidlc.
+const entry = harnessDir === ".codex" ? "$aidlc" : "/aidlc";
 
 console.log(JSON.stringify({
   checks: [{
     pass: existsSync(join(root, "tools", "my-plugin-helper.ts")),
     label: "my-plugin helper installed",
-    fix: "Run `bun <harness-dir>/tools/aidlc-utility.ts plugin-sync` or re-run hooks/compose.ts.",
+    fix: `Run \`${entry} plugin sync\` (or re-run the plugin's \`hooks/compose.ts\`).`,
     severity: "error",
   }],
 }));
@@ -449,6 +462,47 @@ console.log(JSON.stringify({
 既定の `error` の振る舞いでよければ `severity` を省いてください。doctor を失敗させてはならない
 可視の指摘には `advisory` を使います。スクリプトは読み取り専用で依存なしに保ってください。
 doctor はその実行時間と出力を区切り、スクリプトの失敗を診断の行へ変えます。
+
+### コマンドを出荷する
+
+レポート、ダッシュボード、ジェネレーターなど、利用者が必要なときに実行するツールは
+`aidlc.commands` に定義します。各コマンド名に、`tools/` 直下の `.ts` スクリプト 1 つと
+1 行の説明を対応付けます。
+
+```json
+"commands": {
+  "test-pro-report": { "script": "tools/test-pro-report.ts", "description": "Print the coverage report" }
+}
+```
+
+利用者は AI-DLC のコマンドと同じように、ターミナルなら `aidlc test-pro-report`
+（コピーインストールでは `bun <harness-dir>/tools/aidlc.ts test-pro-report`）、チャットなら
+`/aidlc test-pro-report`（Codex では `$aidlc test-pro-report`）を実行します。ステージの
+本文には `{{INVOKE}} test-pro-report` と書けば、インストール先に合った形式になります。
+AI-DLC は doctor 検査と同様に、自身のランタイムでスクリプトを起動します。コピーインストールでは
+Bun、ネイティブインストールでは `aidlc` バイナリを使います。シェルを介さないため、
+PowerShell、cmd、POSIX シェルのどれでも動作します。コマンド名以降の引数と標準入力・標準出力・
+標準エラー出力を引き継ぎ、終了コードをそのまま返します。`AIDLC_PROJECT_DIR`、
+`AIDLC_HARNESS_DIR`、`AIDLC_PLUGIN_NAME` が設定されます。ネイティブインストールでは
+スクリプトから `aidlc` を実行するとエンジンが起動します。コピーインストールでは利用者と
+同様に、`AIDLC_PROJECT_DIR` で `bun $AIDLC_HARNESS_DIR/tools/aidlc.ts` を実行します。
+`aidlc --help` にはプラグインごとにコマンド名と説明が表示されます。
+
+- **名前。** 小文字の英字、数字、`-` を使い、先頭は英字で最大 40 文字です。プラグイン名を
+  接頭辞にしてください。短く一般的な単語は、本人が入力する文の先頭にもなり得ます
+  （`/aidlc report the bug`）。その場合は AI-DLC がエージェントに意図の読み取りを任せます。
+- **AI-DLC のコマンド名は予約済み。** `aidlc plugin validate` は AI-DLC 自身のコマンド名
+  （`doctor`、`config`、`plugin`、`space` など）を拒否します。計画名や、名前順で先の
+  有効なプラグインがすでに使っている名前は、インストール時にスキップします。sync が双方を
+  示す 1 行を一度だけ出力し、doctor にもその行が残ります。
+- **有効時だけ実行可能。** プロジェクトにインストールされ、有効になっている場合だけ実行
+  できます。無効なら `aidlc <name>` はその旨と、再び有効にする `aidlc config project --plugins`
+  コマンドを 1 行で表示します。
+- `VALIDATE` と `BUILD` は、不正な名前、`tools/` の外にあるか欠落したスクリプト、
+  `contributes.tools` の欠落、未知のキーをルール `manifest-commands` で拒否します。
+  このフィールドより古い AI-DLC は読み飛ばすため、コマンドは利用できません。
+- コマンドの定義より前に合成済みのプロジェクトでは、次回のプラグイン同期で登録します。
+  Claude Code と Codex では新しいセッション、その他では `plugin sync` で同期します。
 
 ## 5. 配布とインストール
 
@@ -461,7 +515,7 @@ bun <tools-dir>/aidlc-plugin-build.ts <plugin-root> <harness> [outDir]
 ```
 
 既定の出力先は `<plugin-root>/dist/<harness>/` です。公開するハーネスごとに 1 回ずつ実行して
-ください。リポジトリのパッケージャーは同じエミッターを使って一次配布の
+ください。`<harness>` は `aidlc config --harness` が受け取る名前です。Kiro の 2 種類は出力フォルダ名を維持しており、`kiro`（Kiro IDE と Kiro CLI v3）は `dist/kiro-ide/`、`kiro-v2`（Kiro CLI (V2)）は `dist/kiro/` に出力します。リポジトリのパッケージャーは同じエミッターを使って一次配布の
 `dist/plugins/<name>/<harness>/` ツリーをビルドするため、そのバイト一致のガードが外部の
 ビルドも守ります。出力を semver のタグと `marketplace.json` を持つ git リポジトリへ公開すれば、
 チームはホストのネイティブなコマンドでインストールできます。
@@ -534,17 +588,17 @@ AIDLC_PLUGIN_ROOT="<project>/.kiro/aidlc-plugins/<name>" AIDLC_PROJECT_DIR="<pro
 # fallback: run the composer explicitly:
 AIDLC_PLUGIN_ROOT="<project>/.kiro/aidlc-plugins/<name>" AIDLC_PROJECT_DIR="<project>" \
   AIDLC_HARNESS_DIR=.kiro bun "<project>/.kiro/aidlc-plugins/<name>/hooks/compose.ts"
-# open in Kiro IDE or start kiro-cli --v3 (kiro-cli --v2 for the kiro projection, on Kiro CLI 2.21.4 or later) → /aidlc
+# open in Kiro IDE or start kiro-cli --v3 (kiro-cli --v2 for the Kiro CLI (V2) projection built with kiro-v2, on Kiro CLI 2.21.4 or later) → /aidlc
 ```
 
-> **Kiro の注記。** Kiro IDE 1.x または Kiro CLI v3 では `kiro-ide` の投影を使ってください。そのフォルダ
+> **Kiro の注記。** Kiro IDE 1.x または Kiro CLI v3 では、`kiro` でビルドした Kiro の投影（`kiro-ide/` フォルダ）を使ってください。そのフォルダ
 > 配置には `version: "v1"` の `.kiro/hooks/aidlc-<plugin>-compose.json` の SessionStart 登録が含まれ、
 > ワークスペースルートから `aidlc engine plugin sync --harness-dir .kiro --plugin-root ./.kiro/aidlc-plugins/<name>` を実行します。
 > `aidlc` がインストールされていない場所では、そのプラグインフォルダのクロスプラットフォームの
 > `hooks/aidlc-plugin-compose.ts` Bun ランチャーを実行します。
 > 登録は 1800 秒を要求します。`timeout` のないフックを Kiro は 60 秒で止めるためです。AI-DLC は、
 > プロジェクトにすでにある登録へはこれを足しません。このリリース以降でビルドした投影がそれを持ちます。
-> `kiro` の投影はフック登録を出力しないため、上記の
+> Kiro CLI (V2) の投影（`kiro-v2` でビルドし、`kiro/` フォルダに出力）はフック登録を出力しないため、上記の
 > 明示的なコンポーザーのコマンドのいずれかを実行してください。どちらの投影も、退役した
 > `.kiro.hook` のプラグイン登録を出力しません。
 
@@ -693,8 +747,7 @@ aidlc plugin test [path] --install <project-root> [--harness <name>] [--with <ba
 終了コード `1` になります。不正なコマンドの使い方は `2` で終了します。生きたインストールは
 前後でハッシュされ、決して合成の対象にはなりません。
 
-インストールが曖昧なとき — `.kiro`（Kiro CLI か Kiro IDE か）や `.aidlc`（Copilot か
-OpenCode か）を含みます — は `--harness` を渡してください。ベースの上に構築されたプラグインでは、
+インストール先を特定できないときは `--harness` を渡してください。ベースの上に構築されたプラグインでは、
 `--with <base-root>` が、sync がベースを先に合成するのと同じように、あなたのベースのチェックアウトを
 先に候補へ合成するため、インストールにベースは必要ありません。単体のツールは、
 RFC #722 のマイルストーン 2 がリリース済みランタイムバンドルの経路を定義するまで
@@ -798,8 +851,7 @@ test("plugin composes into a Claude install", () => {
   コアの成果物や他のプラグインのものと衝突してはいけません。
 - **プリミティブの名前は一意。** あなたのスコープ／エージェント／センサーは、コアや他の
   プラグインと衝突してはいけません — 衝突は、帰属付きの合成エラーになります。
-  （メソッドのファイルはまだプラグインのコントリビューションではありません。バリデーターは
-  `contributes.memory` を拒否します。）
+  （プラグインのルールは専用のセクションに入り、チームのセクションには入りません。）
 - **ベースは多くとも 1 つ。** プラグインはコアと、多くとも 1 つのベースプラグインの上に構築されます:
   `"dependencies": ["core", "acme@^1.2.0"]`。ベース自体はコアだけの上に構築されます。sync は
   ベースを先に合成するため、あなたのステージはそのステージの後に順序付けられ（`requires_stage`）、
