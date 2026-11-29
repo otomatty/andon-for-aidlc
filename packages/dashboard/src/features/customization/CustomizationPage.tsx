@@ -557,7 +557,7 @@ export default function CustomizationPage({
       <input
         ref={documentInput}
         type="file"
-        accept=".pdf,.docx,.md,.txt"
+        accept=".pdf,.docx,.xlsx,.html,.htm,.md,.txt,.csv"
         className="hidden"
         aria-label="文書原本"
         onChange={(event) => {

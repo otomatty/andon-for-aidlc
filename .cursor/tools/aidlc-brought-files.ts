@@ -9,10 +9,15 @@
 // as the lead's. Those listings are AI-DLC's ignored copy, so a team clone that
 // did not start the work has none, and a stage run on its own keeps none: each
 // takes its own on this machine when its Code Generation first runs here
-// (broughtListing). Silent when no listing is here or one cannot be read. A file
-// AI-DLC's install or a refresh wrote, as its install record says it wrote it,
-// is AI-DLC's and not the build's change (an `aidlc update` and `aidlc config`
-// while the work was open rewrite them).
+// (broughtListing). Unit by Unit, a Unit's approval compares from the files as
+// that Unit's Code Generation found them (unitListingName), so its way back
+// keeps what an earlier Unit's approval kept. Silent when no listing is here or
+// one cannot be read. A file AI-DLC's install or a refresh wrote, as its install
+// record says it wrote it, is AI-DLC's and not the build's change (an `aidlc
+// update` and `aidlc config` while the work was open rewrite them). After a
+// `git pull`, a file exactly as the remote branch of its own repository holds
+// it is nobody's change in this work (remoteBranchCopies), and the readers of
+// the build's changes leave it out.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
@@ -34,14 +39,17 @@ import {
   parseSourceListing,
   personLineHeard,
   readAuditShardEvents,
+  readRecordedSourceCheckouts,
   readUnitSourceManifest,
   recordDir,
+  recordedCheckoutOfListingPath,
   recordedSourceListingForCompare,
   repoDir,
   serializeSourceListing,
   sourceClaimCovers,
   sourceListingChangedKeys,
   sourceListingSha256,
+  sourcePathKey,
   splitSourcePathKey,
   workStartSourceBaseline,
   type WorkspaceSourceListing,
@@ -76,6 +84,8 @@ function git(dir: string, args: string[], input?: string): Buffer | null {
   try {
     const run = spawnSync("git", ["--literal-pathspecs", "-C", dir, ...args], {
       input, timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_READ_MAX_BYTES,
+      // A partial clone fetches no missing object for these reads, on a git that knows this.
+      env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
     });
     return run.status === 0 ? run.stdout : null;
   } catch {
@@ -89,25 +99,36 @@ function holdsContent(blob: Buffer, sha: string): boolean {
   return text === sha || currentFingerprintForm(sha) === text;
 }
 
-// Which of `files` HEAD holds as they were, from one `git cat-file --batch`.
-function heldAtHead(dir: string, files: readonly BroughtFile[]): Set<BroughtFile> {
-  const held = new Set<BroughtFile>();
-  const asked = files.filter((file) => !/[\r\n]/.test(file.path));
-  if (asked.length === 0) return held;
-  const out = git(dir, ["cat-file", "--batch"], asked.map((file) => `HEAD:./${file.path}\n`).join(""));
-  if (out === null) return held;
+// Each of `names` (an object, or `<commit>:./<path>`) from one `git cat-file
+// --batch`: its bytes when it is a file's, otherwise null. Null when git could
+// not be read.
+function blobsAt(dir: string, names: readonly string[]): Array<Buffer | null> | null {
+  if (names.length === 0) return [];
+  const out = git(dir, ["cat-file", "--batch"], names.map((name) => `${name}\n`).join(""));
+  if (out === null) return null;
+  const blobs: Array<Buffer | null> = names.map(() => null);
   let at = 0;
-  for (const file of asked) {
+  for (let index = 0; index < names.length; index++) {
     const end = out.indexOf(10, at);
     if (end < 0) break;
     const header = /^[0-9a-f]+ (\w+) (\d+)$/.exec(out.subarray(at, end).toString("utf-8"));
     at = end + 1;
     if (header === null) continue;
     const size = Number(header[2]);
-    if (header[1] === "blob" && holdsContent(out.subarray(at, at + size), file.sha)) held.add(file);
+    if (header[1] === "blob") blobs[index] = out.subarray(at, at + size);
     at += size + 1;
   }
-  return held;
+  return blobs;
+}
+
+// Which of `files` HEAD holds as they were.
+function heldAtHead(dir: string, files: readonly BroughtFile[]): Set<BroughtFile> {
+  const asked = files.filter((file) => !/[\r\n]/.test(file.path));
+  const blobs = blobsAt(dir, asked.map((file) => `HEAD:./${file.path}`)) ?? [];
+  return new Set(asked.filter((file, index) => {
+    const blob = blobs[index];
+    return blob != null && holdsContent(blob, file.sha);
+  }));
 }
 
 // The newest commit that touched `path` and holds the content the build
@@ -125,6 +146,138 @@ function olderCommit(dir: string, file: BroughtFile): string | null {
   const copy = committedCopy(dir, file);
   if (copy === null) return null;
   return git(dir, ["rev-parse", "--short", copy.rev])?.toString("utf-8").trim() || copy.rev;
+}
+
+/** A changed file as the remote branch of its own repository has it (remoteBranchCopies). */
+export interface RemoteBranchCopy {
+  // That branch's copy, as the walk hashes it; "" when it has no such file, or not as a file.
+  sha: string;
+  // The file is now exactly as that branch holds it: nobody's change in this work.
+  held: boolean;
+}
+
+/**
+ * Of `keys` (source paths changed from `start` to `now`), the files the remote
+ * branch of their own repository moved on since this work found them: after a
+ * `git pull`, a teammate's. That branch is the one the folder's checked-out
+ * branch tracks, a remote's branch as this clone last fetched it, as far as
+ * this checkout has merged it (their merge base), so nothing fetched and not
+ * merged counts. Moved on: the branch holds the path otherwise than `start`
+ * does, or not at all, and a commit on its history held it as `start` does (it
+ * was the team's copy); a path `start` lacks, when the branch has it. `held`:
+ * the file is now as the branch holds it (its mode, and its content against
+ * git's copy as the walk reads both), nobody's change in this work; otherwise
+ * the build changed it on top of the team's copy. The workspace's repository, a
+ * recorded repo and a recorded checkout are each read in their own folder, never
+ * fetched, and nothing is written there. With no such branch, or when git cannot
+ * tell, a folder's files are not in the map and are named like any other
+ * changed file. Never throws.
+ */
+export function remoteBranchCopies(
+  projectDir: string,
+  start: ReadonlyMap<string, string>,
+  now: ReadonlyMap<string, string>,
+  keys: Iterable<string>,
+): Map<string, RemoteBranchCopy> {
+  const copies = new Map<string, RemoteBranchCopy>();
+  try {
+    const checkouts = readRecordedSourceCheckouts(projectDir);
+    // Each folder's keys, by the path git knows each by there.
+    const folders = new Map<string, Map<string, string>>();
+    for (const key of keys) {
+      const parsed = splitSourcePathKey(key);
+      if (parsed === null) continue;
+      const checkout = parsed.repo === "" ? recordedCheckoutOfListingPath(parsed.path, checkouts) : null;
+      const path = checkout?.rest ?? parsed.path;
+      if (path === "" || /[\r\n]/.test(path)) continue;
+      const dir = checkout?.checkout.real ?? (parsed.repo === "" ? projectDir : repoDir(projectDir, parsed.repo));
+      folders.set(dir, (folders.get(dir) ?? new Map<string, string>()).set(path, key));
+    }
+    for (const [dir, paths] of folders) {
+      const branch = git(dir, ["rev-parse", "--symbolic-full-name", "@{upstream}"])?.toString("utf-8").trim();
+      const base = branch?.startsWith("refs/remotes/") ? git(dir, ["merge-base", "HEAD", branch])?.toString("utf-8").trim() : undefined;
+      if (!base) continue;
+      // The branch's entries in this folder, by path: mode and object. A read that fails leaves the folder out.
+      const listing = git(dir, ["ls-tree", "-r", "-z", base]);
+      if (listing === null) continue;
+      const tree = new Map<string, { mode: string; object: string }>();
+      for (const line of listing.toString("utf-8").split("\0")) {
+        const tab = line.indexOf("\t");
+        const entry = tab > 0 && paths.has(line.slice(tab + 1)) ? /^(\d{6}) \w+ ([0-9a-f]+)$/.exec(line.slice(0, tab)) : null;
+        if (entry !== null) tree.set(line.slice(tab + 1), { mode: entry[1], object: entry[2] });
+      }
+      const listed = [...paths.keys()].filter((path) => tree.has(path));
+      const blobs = blobsAt(dir, listed.map((path) => tree.get(path)?.object ?? ""));
+      if (blobs === null) continue;
+      const theirs = new Map(listed.map((path, index) => [path, blobs[index]]));
+      // Where git keeps no executable bit (core.fileMode off, as Git for Windows sets it), the file now counts with
+      // either mode; what the work found compares exactly, so a teammate's change of the bit alone is still a move.
+      const anyFileMode = git(dir, ["config", "--type=bool", "--get", "core.filemode"])?.toString("utf-8").trim() === "false";
+      const file = (mode: string | undefined): boolean => mode === "100644" || mode === "100755";
+      // Whether a listing entry is exactly the branch's copy: the same mode (`either`: the two file modes as one),
+      // and the same content as the walk reads it, or for a submodule the same commit. An entry of the older listing
+      // form, its object alone, never is.
+      const asTheBranch = (path: string, entry: string | undefined, either = false): boolean => {
+        const branch = tree.get(path);
+        const [mode, sha] = entry?.split(" ") ?? [];
+        if (branch === undefined || sha === undefined) return false;
+        if (mode !== branch.mode && !(either && file(mode) && file(branch.mode))) return false;
+        const blob = theirs.get(path);
+        return mode === "160000" ? sha === branch.object : blob != null && holdsContent(blob, sha);
+      };
+      const added: string[] = [];
+      const others = new Map<string, string>();
+      for (const [path, key] of paths) {
+        const was = start.get(key);
+        if (was === undefined) {
+          if (tree.has(path)) added.push(path);
+        } else if (!asTheBranch(path, was)) {
+          others.set(path, was.split(" ").at(-1) ?? "");
+        }
+      }
+      const earlier = heldOnHistory(dir, base, others);
+      for (const path of [...added, ...[...others.keys()].filter((one) => earlier.has(one))]) {
+        const key = paths.get(path) ?? "";
+        const blob = theirs.get(path);
+        copies.set(key, {
+          sha: blob == null ? "" : committedTextSha256(blob),
+          held: tree.has(path) ? asTheBranch(path, now.get(key), anyFileMode) : !now.has(key),
+        });
+      }
+    }
+  } catch {
+    // Nothing read: every file is named like any other changed file.
+  }
+  return copies;
+}
+
+// Of `found` (each path with the content the work found there), the ones a
+// commit on `rev`'s history held so: read at and before each of the newest
+// changes to the path there, from one path-limited `git log` and one read.
+function heldOnHistory(dir: string, rev: string, found: ReadonlyMap<string, string>): Set<string> {
+  const held = new Set<string>();
+  if (found.size === 0) return held;
+  const log = git(dir, ["log", "--stdin", "--no-show-signature", "--format=%x01%H", "--name-only", "--no-renames", "--relative", "-z"],
+    `${rev}\n--\n${[...found.keys()].map((path) => `./${path}\n`).join("")}`);
+  if (log === null) return held;
+  const changes = new Map<string, string[]>();
+  for (const entry of log.toString("utf-8").split("\x01").slice(1)) {
+    const [commit, ...paths] = entry.split("\0");
+    for (const path of paths.map((name) => name.replace(/^\n/, "")).filter(Boolean)) {
+      const seen = changes.get(path) ?? [];
+      if (seen.length < COMMITS_SEARCHED) changes.set(path, [...seen, commit]);
+    }
+  }
+  const asked = [...changes].flatMap(([path, commits]) => commits.flatMap((commit) => [
+    { path, name: `${commit}:./${path}` }, { path, name: `${commit}^:./${path}` },
+  ]));
+  const blobs = blobsAt(dir, asked.map((one) => one.name));
+  if (blobs === null) return held;
+  asked.forEach(({ path }, index) => {
+    const blob = blobs[index];
+    if (blob !== null && holdsContent(blob, found.get(path) ?? "")) held.add(path);
+  });
+  return held;
 }
 
 // What the project's AI-DLC installs recorded writing (each harness's
@@ -254,6 +407,15 @@ function takenName(rows: readonly AuditShardEvent[], single: boolean): string | 
 // What the work's Units built before this machine picked the work up (each
 // Unit's source-manifest.json, kept with the record) is the work's own.
 function withoutUnitClaims(projectDir: string, listing: WorkspaceSourceListing): WorkspaceSourceListing {
+  const claims = unitSourceManifests(projectDir).map(({ manifest }) => manifest);
+  if (claims.length === 0) return listing;
+  return new Map([...listing].filter(([key]) => !claims.some((claim) => sourceClaimCovers(key, claim))));
+}
+
+type UnitSourceManifest = Extract<ReturnType<typeof readUnitSourceManifest>, { ok: true }>;
+
+/** Each Unit's Code Generation `source-manifest.json` kept with the record, the ones that read. */
+export function unitSourceManifests(projectDir: string): { unit: string; manifest: UnitSourceManifest }[] {
   const record = recordDir(projectDir);
   let units: string[] = [];
   try {
@@ -261,12 +423,10 @@ function withoutUnitClaims(projectDir: string, listing: WorkspaceSourceListing):
   } catch {
     // Nothing built yet.
   }
-  const claims = units.flatMap((unit) => {
+  return units.flatMap((unit) => {
     const read = readUnitSourceManifest(projectDir, STAGE, unit);
-    return read.ok ? [read] : [];
+    return read.ok ? [{ unit, manifest: read }] : [];
   });
-  if (claims.length === 0) return listing;
-  return new Map([...listing].filter(([key]) => !claims.some((claim) => sourceClaimCovers(key, claim))));
 }
 
 // The listing the person's files are read from, by the note and the gate's
@@ -283,6 +443,21 @@ function broughtListing(projectDir: string, rows: readonly AuditShardEvent[], si
   }
   const name = takenName(rows, single);
   if (name === null) return null;
+  const listing = takenListing(projectDir, name, take, () => {
+    const now = workspaceSourceState(projectDir);
+    return now === null ? null : single ? now.listing : withoutUnitClaims(projectDir, now.listing);
+  });
+  return listing === null ? null : { listing, taken: true };
+}
+
+// A listing this machine took, read when it is here; otherwise, with `take`
+// and outside a read-only probe, taken now from `now`.
+function takenListing(
+  projectDir: string,
+  name: string,
+  take: boolean,
+  now: () => WorkspaceSourceListing | null,
+): WorkspaceSourceListing | null {
   const path = join(engineDir(projectDir), TAKEN_DIR, name);
   let here = true;
   try {
@@ -290,16 +465,50 @@ function broughtListing(projectDir: string, rows: readonly AuditShardEvent[], si
   } catch {
     here = false;
   }
-  if (here) {
-    const listing = parseSourceListing(readRegularFileNoFollowOrThrow(path, "the files listed when this run started").toString("utf-8"));
-    return listing === null ? null : { listing, taken: true };
-  }
+  if (here) return parseSourceListing(readRegularFileNoFollowOrThrow(path, "the files listed when this run started").toString("utf-8"));
   if (!take || isReadOnlyEngineProbe()) return null;
-  const now = workspaceSourceState(projectDir);
-  if (now === null) return null;
-  const listing = single ? now.listing : withoutUnitClaims(projectDir, now.listing);
-  writeEngineFileNoFollow(projectDir, `${TAKEN_DIR}/${name}`, serializeSourceListing(listing));
-  return { listing, taken: true };
+  const listing = now();
+  if (listing !== null) writeEngineFileNoFollow(projectDir, `${TAKEN_DIR}/${name}`, serializeSourceListing(listing));
+  return listing;
+}
+
+// Where this build attempt started: the stage's own listing, or, on a machine
+// that took its own (broughtListing) and does not hold the stage's, that one.
+function attemptStart(projectDir: string, rows: readonly AuditShardEvent[], brought: Brought | null): WorkspaceSourceListing | null {
+  const stage = currentStageSourceBaseline(projectDir, STAGE, false, undefined, undefined, rows);
+  return stage.state === "ready" ? stage.listing : stage.state === "missing" && brought?.taken ? brought.listing : null;
+}
+
+// The files as a Unit's Code Generation found them in this attempt, taken here
+// when its first step is handed out (broughtFileNames): its Request Changes
+// keeps them, a new attempt takes them again.
+function unitListingName(start: WorkspaceSourceListing, unit: string): string {
+  const attempt = sourceListingSha256(serializeSourceListing(start));
+  return `unit-${createHash("sha256").update(`${attempt}\n${unit}`).digest("hex").slice(0, 12)}.tsv`;
+}
+
+// That listing, when this machine took it.
+function unitStartListing(projectDir: string, start: WorkspaceSourceListing, unit: string): WorkspaceSourceListing | null {
+  return takenListing(projectDir, unitListingName(start, unit), false, () => null);
+}
+
+/**
+ * The files as this build found them, for the paths it changed since
+ * (`lookup source-changes`): a Unit's own listing when this machine took it,
+ * so an earlier Unit's files are not this one's (`since: "unit"`), otherwise
+ * the attempt's start (`since: "stage"`). Null when neither is here.
+ */
+export function buildStartListing(
+  projectDir: string,
+  unit: string | null,
+): { listing: WorkspaceSourceListing; since: "unit" | "stage" } | null {
+  const rows = readAuditShardEvents(projectDir);
+  const brought = broughtListing(projectDir, rows, false, false);
+  const start = attemptStart(projectDir, rows, brought);
+  if (start === null) return null;
+  // With no listing of the work's start, no Unit's own was taken either (broughtFileNames).
+  const own = unit === null || brought === null ? null : unitStartListing(projectDir, start, unit);
+  return own === null ? { listing: start, since: "stage" } : { listing: own, since: "unit" };
 }
 
 /**
@@ -307,20 +516,21 @@ function broughtListing(projectDir: string, rows: readonly AuditShardEvent[], si
  * brownfield project the code the work changes on purpose is not one of them:
  * a changed file counts there only when the source walk does not read it as
  * code by its name (a README, LICENSE, docs, .env). `attempt` names the build
- * attempt (its starting listing), so a redo says it again.
+ * attempt (its starting listing), so a redo says it again. At a Unit's approval
+ * (`unit`) the start is the files as that Unit found them, when this machine
+ * took them, so an earlier Unit's change is not this one's to undo.
  */
 export function broughtFilesChanged(
   projectDir: string,
   stateContent: string,
+  unit: string | null = null,
 ): { files: BroughtFile[]; attempt: string } | null {
   const rows = readAuditShardEvents(projectDir);
   const brought = broughtListing(projectDir, rows, false, false);
   if (brought === null) return null;
-  const stage = currentStageSourceBaseline(projectDir, STAGE, false, undefined, undefined, rows);
-  // An attempt begun on the machine the work started on starts, here, where
-  // this machine took its listing.
-  const before = stage.state === "ready" ? stage.listing : stage.state === "missing" && brought.taken ? brought.listing : null;
-  if (before === null) return null;
+  const start = attemptStart(projectDir, rows, brought);
+  if (start === null) return null;
+  const before = (unit === null ? null : unitStartListing(projectDir, start, unit)) ?? start;
   const current = workspaceSourceState(projectDir);
   if (current === null) return null;
   const greenfield = declaredProjectType(getField(stateContent, "Project Type") ?? undefined) === "Greenfield";
@@ -342,8 +552,16 @@ export function broughtFilesChanged(
     }
     files.push(file);
   }
-  if (files.length === 0) return null;
-  return { files, attempt: sourceListingSha256(serializeSourceListing(before)) };
+  // A file the remote branch of its own repository holds as it is now is no change of the build's; one that branch
+  // moved on and the build changed on top is put back as that branch has it, or as the work found it when the
+  // branch has no such file.
+  const remote = remoteBranchCopies(projectDir, recorded, current.listing, files.map((file) => sourcePathKey(file.repo, file.path)));
+  const named = files.flatMap((file) => {
+    const copy = remote.get(sourcePathKey(file.repo, file.path));
+    return copy === undefined ? [file] : copy.held ? [] : [{ ...file, sha: copy.sha || file.sha }];
+  });
+  if (named.length === 0) return null;
+  return { files: named, attempt: sourceListingSha256(serializeSourceListing(before)) };
 }
 
 /**
@@ -352,14 +570,31 @@ export function broughtFilesChanged(
  * compares, less the code itself on existing code and the files AI-DLC's
  * install wrote whole and still holds as written, in the order the gate's line
  * names them. `single` is a stage run on its own. Called on a step whose body
- * runs here, so it may take this machine's listing (broughtListing). Null when
- * no listing is here or none is left.
+ * runs here, so it may take this machine's listing (broughtListing), and for a
+ * Unit's step (`unit`) the files as that Unit found them (unitListingName).
+ * Null when no listing is here or none is left.
  */
-export function broughtFileNames(projectDir: string, stateContent: string | null, single = false): string[] | null {
+export function broughtFileNames(
+  projectDir: string,
+  stateContent: string | null,
+  single = false,
+  unit: string | null = null,
+): string[] | null {
   try {
     if (stateContent === null && !single) return null;
-    const brought = broughtListing(projectDir, readAuditShardEvents(projectDir), single, true);
+    const rows = readAuditShardEvents(projectDir);
+    const brought = broughtListing(projectDir, rows, single, true);
     if (brought === null) return null;
+    if (unit !== null && !single) {
+      try {
+        const start = attemptStart(projectDir, rows, brought);
+        if (start !== null) {
+          takenListing(projectDir, unitListingName(start, unit), true, () => workspaceSourceState(projectDir)?.listing ?? null);
+        }
+      } catch {
+        // Not taken: that Unit's approval compares from the attempt's start.
+      }
+    }
     const code = brought.taken || declaredProjectType(getField(stateContent ?? "", "Project Type") ?? undefined) !== "Greenfield";
     let install: InstallRecord | undefined;
     const files: BroughtFile[] = [];
@@ -380,14 +615,18 @@ export function broughtFileNames(projectDir: string, stateContent: string | null
   }
 }
 
-/** The sentence for the plan writer and the builder, naming the first of `names` and counting the rest. */
+/**
+ * The sentence for the plan writer and the builder, naming the first of `names` and counting the rest. Its reasons to
+ * change one are the Code Generation stage rule's own (Critical Rules); the work's plan is not one of them, since with
+ * Plan Approval off the plan is the agent's.
+ */
 export function broughtFilesNote(names: readonly string[]): string {
   const named = names.slice(0, NAMED_MAX).map((name) => `\`${name}\``).join(", ");
   const more = names.length > NAMED_MAX
     ? `, and ${names.length - NAMED_MAX} more that were here before this work started.`
     : ".";
   return `These files were in this project before this work started and are the person's: ${named}${more} ` +
-    "Leave them as they are unless this work's plan changes one of them.";
+    "Leave them as they are: change one only when the person asks for it or the work cannot be built without it.";
 }
 
 // The order the line names files in: deleted, then top-level, then by path.
@@ -438,6 +677,11 @@ export function quoted(path: string): string | null {
   return `"${path}"`;
 }
 
+// The file's path quoted, or null when it or its repo's folder cannot be.
+function quotedIn(file: ChangedFile): string | null {
+  return file.repo && quoted(file.repo) === null ? null : quoted(file.path);
+}
+
 /** The line, the files in the order it names them (deleted, then top-level, then by path). */
 export function broughtFilesLine(ordered: readonly ChangedFile[]): string {
   const named = ordered.slice(0, NAMED_MAX);
@@ -455,15 +699,15 @@ export function broughtFilesLine(ordered: readonly ChangedFile[]): string {
   const groups = new Map<string, string[]>();
   const fromGit: ChangedFile[] = [];
   for (const file of ordered) {
-    const path = file.ref === null ? null : quoted(file.path);
+    const path = file.ref === null ? null : quotedIn(file);
     if (file.ref === null || path === null) continue;
     fromGit.push(file);
-    const command = `git${file.repo ? ` -C ${file.repo}` : ""} checkout ${file.ref} --`;
+    const command = `git${file.repo ? ` -C ${quoted(file.repo)}` : ""} checkout ${file.ref} --`;
     groups.set(command, [...(groups.get(command) ?? []), path]);
   }
   const commands = andList([...groups].map(([command, paths]) => `\`${command} ${paths.join(" ")}\``));
   const noCopy = named.filter((file) => file.ref === null);
-  const noCommand = named.filter((file) => file.ref !== null && quoted(file.path) === null);
+  const noCommand = named.filter((file) => file.ref !== null && quotedIn(file) === null);
   // Past the named ones, only HEAD is read, so nothing is said of the rest
   // that git may hold further back.
   if (fromGit.length === 0 && noCommand.length === 0) {
@@ -494,17 +738,19 @@ export function broughtFilesLine(ordered: readonly ChangedFile[]): string {
  * files, so git is asked for each file's way back only when the line will be
  * said). With Unit
  * checkpoints, each Unit's checkpoint approves the build and the stage gate the
- * engine settles after them does not say it.
+ * engine settles after them does not say it. `unit` names the Unit whose
+ * approval it is (a team Unit's gate, a Unit's checkpoint).
  */
 export function unheardBroughtFilesLine(
   projectDir: string,
   stateContent: string | null,
   session: string | null | undefined,
   atCheckpoint = false,
+  unit: string | null = null,
 ): { line: string; key: string } | null {
   try {
     if (stateContent === null || constructionCheckpointsApply(stateContent) !== atCheckpoint) return null;
-    const changed = broughtFilesChanged(projectDir, stateContent);
+    const changed = broughtFilesChanged(projectDir, stateContent, unit);
     if (changed === null) return null;
     const names = changed.files.map((file) => `${file.deleted ? "-" : "~"}${file.repo}/${file.path}`).sort();
     const key = `${changed.attempt}\u0000${names.join("\u0000")}`;

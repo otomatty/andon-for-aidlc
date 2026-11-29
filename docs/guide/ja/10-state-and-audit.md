@@ -68,7 +68,7 @@
 
 メモリが保持する strict は引き続き優先し、両方の行をそのまま残します。両方が一致していれば `Guard Policy` の行を使います。ポリシーの行を書き込むと旧名の行は除去され、設定は 1 つになります。
 
-`Construction Verification Command` は、すべての Unit／バッチのチェックポイントで再利用するプロジェクトの検証を記録します。`state set-construction-verification-command` がこのフィールドを書く前に、現在のワークフローに合致する人間の承認の受領記録が必要です。フィールドだけで実行が許可されることはなく、汎用の `state set` はこれを拒否します。人間の **Approve** / **Request Changes** の回答は、尋ねたチャットでも、それが最新の質問である間は新しいチャットでも有効です。受領記録を許可するのは **Approve** だけで、無関係な回答、**Request Changes**、別の質問への回答は許可になりません。[記録済みコマンドの手順](12-cli-commands.md#construction-verification-command-record-human-authorization)を参照してください。
+`Construction Verification Command` は、すべての Unit／バッチのチェックポイントで再利用するプロジェクトの検証を記録します。`state set-construction-verification-command` がこのフィールドを書く前に、現在のワークフローに合致する人間の承認の受領記録が必要です。フィールドだけで実行が許可されることはなく、汎用の `state set` はこれを拒否します。人間の **Approve** / **Request Changes** の回答は、尋ねたチャットでも、それが最新の質問である間は新しいチャットでも有効です。受領記録を許可するのは **Approve** だけで、無関係な回答、**Request Changes**、別の質問への回答は許可になりません。[記録済みコマンドの手順](12-cli-commands.md#検証コマンドの許可と記録)を参照してください。
 
 ### 6 状態のチェックボックス
 
@@ -110,17 +110,17 @@ stateDiagram-v2
     InProgress --> Skipped : Cut mid-flight
     Revising --> Skipped : Abandon after rejection
     Awaiting --> Skipped : Forward jump
-    Completed --> NotStarted : Redo (artifacts deleted)
+    Completed --> NotStarted : Redo
 ```
 
-<!-- Text fallback: [ ] 未着手はステージ開始で [-] 進行中へ。[-] 進行中は作業が終わりゲートが開くと [?] 承認待ちへ。[?] 承認待ちは承認で [x] 完了、差し戻しで [R] 改訂中へ。[R] 改訂中は直し終わりで [?] 承認待ちに戻る。[ ] 未着手、[-] 進行中、[?] 承認待ち、[R] 改訂中は、スキップ・ジャンプ・放棄で [S] スキップへ。[x] 完了はやり直し（成果物削除）で [ ] 未着手に戻る。 -->
+<!-- Text fallback: [ ] 未着手はステージ開始で [-] 進行中へ。[-] 進行中は作業が終わりゲートが開くと [?] 承認待ちへ。[?] 承認待ちは承認で [x] 完了、差し戻しで [R] 改訂中へ。[R] 改訂中は直し終わりで [?] 承認待ちに戻る。[ ] 未着手、[-] 進行中、[?] 承認待ち、[R] 改訂中は、スキップ・ジャンプ・放棄で [S] スキップへ。[x] 完了はやり直しで [ ] 未着手に戻る。 -->
 
 ### 通常・改訂・スキップ・やり直し・ジャンプ
 
 - **通常:** `[ ]` -> `[-]` -> `[?]` -> `[x]`（ステージ開始、作業完了、ゲート開放、承認）
 - **改訂:** `[?]` -> `[R]` -> `[?]` -> `[x]`（差し戻し、ステージ改訂、ゲート再開放、承認）
 - **スコープスキップ:** なし。プランに含まれないステージは `[ ]` のまま、作業の作成時に `SKIP` と印
-- **やり直し:** `[x]` または `[-]` -> `[ ]` -> `[-]`（やり直し要求。成果物を消し、ステージを再実行）
+- **やり直し:** `[x]` または `[-]` -> `[ ]` -> `[-]`（やり直し要求、ステージを再実行）
 - **ジャンプ:** ステージ A が `[-]` のときステージ B へジャンプすると、間のステージは `[S]`
 
 ---
@@ -129,16 +129,16 @@ stateDiagram-v2
 
 監査証跡は、後のステージと復旧のために、アクティブなインテントの判断とイベントを記録します。書き込むのは AIDLC のツールとフックで、読み取りはどんな方法でもかまいません。書き込みのガードはガードレールであって、セキュリティ境界ではありません。書き込みを担うコマンドと読み取り専用の照会の契約は [Audit Trail Rules](../reference/04-stage-protocol.md#監査証跡の規則) を参照してください。
 
-### 131 種のイベント分類
+### 134 種のイベント分類
 
 イベントは 27 カテゴリです。
 
 | カテゴリ | 件数 | イベント |
 |----------|------:|--------|
-| **Workflow Lifecycle** | 8 | `WORKFLOW_STARTED`, `WORKFLOW_COMPLETED`, `WORKFLOW_PARKED`, `WORKFLOW_UNPARKED`, `WORKFLOW_ARCHIVED`, `WORKFLOW_UNARCHIVED`, `INTENT_REPOS_CHANGED`, `INTENT_CHECKOUTS_CHANGED` |
+| **Workflow Lifecycle** | 9 | `WORKFLOW_STARTED`, `WORKFLOW_COMPLETED`, `WORKFLOW_PARKED`, `WORKFLOW_UNPARKED`, `WORKFLOW_ARCHIVED`, `WORKFLOW_UNARCHIVED`, `STATE_UPGRADED`（古い AI-DLC が記録した作業を、エンジンの初回読み込み時に現行版へ更新）、`INTENT_REPOS_CHANGED`, `INTENT_CHECKOUTS_CHANGED` |
 | **Phase Lifecycle** | 4 | `PHASE_STARTED`, `PHASE_COMPLETED`, `PHASE_VERIFIED`, `PHASE_SKIPPED` |
 | **Stage Lifecycle** | 9 | `STAGE_STARTED`, `STAGE_AWAITING_APPROVAL`, `STAGE_REVISING`, `STAGE_COMPLETED`, `STAGE_SKIPPED`, `STAGE_JUMPED`, `STAGE_DEFINITION_CHANGED`, `STAGE_OUTPUT_AMENDED`（あなたが承認した後、次のメッセージより前に、ステージ自身のドキュメントが変わった）、`SOURCE_WORK_NOT_FOUND`（Code Generation が探した場所に新しいコードが見つからなかったことと、そのときに取った行動: エージェントに伝えた、あなたに質問した、Guard Policy off のもとで身を引いた） |
-| **Session** | 6 | `SESSION_STARTED`, `SESSION_RESUMED`, `SESSION_COMPACTED`, `SESSION_ENDED`, `HUMAN_TURN`（フック発行）、`HOST_TURN`（フック発行、助言: ホストがエージェント向けに作ったプロンプトで、人のターンではない） |
+| **Session** | 6 | `SESSION_STARTED`, `SESSION_RESUMED`, `SESSION_COMPACTED`, `SESSION_ENDED`, `HUMAN_TURN`（フック発行）、`HOST_TURN`（ホストがエージェント向けに作ったプロンプト。人のターンにはならない。Claude Code で Message Id を指定したイベントは、定期起動など、当初は人のターンとして記録されたターンを取り消す） |
 | **Initialization** | 3 | `WORKSPACE_SCAFFOLDED`, `WORKSPACE_SCANNED`, `WORKSPACE_INITIALISED` |
 | **Navigation** | 9 | `SCOPE_CHANGED`, `SCOPE_DETECTED`, `DEPTH_CHANGED`, `TEST_STRATEGY_CHANGED`, `REVIEW_CLASS_CHANGED`, `RECOMPOSED`, `WORKSPACE_RECLASSIFIED`, `SCOPE_SAVED`, `PLUGIN_SELECTION_CHANGED` |
 | **Guard Policy** | 5 | `GUARD_POLICY_SET`、`CHANGE_CONTROL_SET`（旧記録）、`CHANGE_ACCEPTED`、`GUARD_RESTORED`、`GUARD_STOOD_ASIDE` |
@@ -150,7 +150,7 @@ stateDiagram-v2
 | **Reviewer Enforcement** | 2 | `REVIEWER_SCOPE_BLOCKED`（reviewer-scope フック）、`REVIEW_FREEZE_BLOCKED`（review-freeze フック） |
 | **Plan Approval** | 2 | `PLAN_APPROVAL_BLOCKED`, `GUARD_DISABLED`（plan-approval-guard フック、またはこの作業でオフにしたフェンス） |
 | **Guard Refusals** | 2 | `STATE_TRANSITION_BLOCKED`（state-transition ガードが、委譲エージェントのライフサイクルまたはルーティングのコマンドを拒否した）、`STAGE_RULES_BLOCKED`（ステージのルールがサイズのため拒否された、または必要なルールファイルを読めなかった）。どちらも `Guard`、`Reason`、拒否した `Target`/`Session` を持ち、拒否 1 回につき 1 行 |
-| **System Install** | 2 | `SYSTEM_INSTALL_BLOCKED`（`sudo apt-get install` のようなシステムパッケージのインストールで、あなたが頼んでおらず、承認した計画も名指していないもの。あなたがそう言うまで保留される）、`SYSTEM_INSTALL_ALLOWED`（あなたのメッセージで通したもの。あなたの言葉付き） |
+| **System Install** | 3 | `SYSTEM_INSTALL_BLOCKED`（`sudo apt-get install` のようなシステムパッケージのインストールで、あなたが頼んでおらず、承認した計画も名指していないもの。あなたがそう言うまで保留される）、`SYSTEM_INSTALL_ALLOWED`（あなたのメッセージで通したもの。あなたの言葉付き）、`SYSTEM_INSTALL_REQUESTED`（インストールを頼んだメッセージ。同じメッセージ内の承認ですでに使われたときはエージェントがそのメッセージを指定する） |
 | **Documents** | 3 | `DOCUMENT_INDEXED`, `DOCUMENT_UPDATED`, `DOCUMENT_REMOVED` — インテント範囲でもスペース単位のシャード |
 | **Utility** | 1 | `HEALTH_CHECKED` |
 | **Error/Recovery** | 3 | `ERROR_LOGGED`, `RECOVERY_COMPLETED`, `COORDINATION_STOOD_ASIDE` |
@@ -160,7 +160,7 @@ stateDiagram-v2
 | **Merge Dispatch** | 3 | `MERGE_DISPATCH_INVOKED`, `MERGE_DISPATCH_RETURNED`, `MERGE_DISPATCH_FALLBACK` |
 | **Sensors** | 6 | `SENSOR_FIRED`, `SENSOR_PASSED`, `SENSOR_FAILED`, `SENSOR_COULD_NOT_RUN`, `SENSOR_BUDGET_OVERRIDE`, `GUARDRAIL_LOADED` |
 | **Learning Loop** | 3 | `MEMORY_EMPTY`, `RULE_LEARNED`, `SENSOR_PROPOSED` |
-| **Swarm** | 8 | `SWARM_STARTED`, `SWARM_UNIT_CONVERGED`, `SWARM_SOURCE_MERGED`, `SWARM_UNIT_FAILED`, `SWARM_BATON_RETURNED`, `SWARM_COMPLETED`, `SWARM_DEGRADED`, `MAIN_CHECKOUT_CHANGE_ALLOWED` |
+| **Swarm** | 9 | `SWARM_STARTED`, `SWARM_UNIT_CONVERGED`, `SWARM_SOURCE_MERGED`, `SWARM_UNIT_FAILED`, `SWARM_BATON_RETURNED`, `SWARM_COMPLETED`, `SWARM_DEGRADED`, `MAIN_CHECKOUT_CHANGE_ALLOWED`, `SWARM_TAKEN_OVER` |
 | **Commit Provenance** | 1 | `SOURCE_COMMITTED`。`aidlc attest anchor` または任意のセッション開始時走査が記録する補足情報。`resolve` は参照しない |
 
 ### 何をいつ記録するか
@@ -199,9 +199,15 @@ stateDiagram-v2
 
 以前の質問と回答の組は `aidlc engine log answers --stage <slug>`（Unit なら `--unit <unit>` を追加）で確認します。1 つの返答は、それが答えたメニューについて記録されたすべての質問と組になります。未解決の質問と、まれな曖昧な回答（前に質問がない、または書き手が同じ 1 秒で並んだもの）は別に報告されます。どちらのコマンドもファイルを変更せず、ロックも取りません。
 
+エージェントが質問の選択肢に「(Recommended)」を付けると、その選択肢は `Recommended` として記録されます。記録した選択肢に印がある場合は質問の `Decision Recorded` に、Claude Code や Codex の質問ボックスで答えた場合は `Question Replied` の `Options` と `Reply` の横に残るので、推奨どおりに答えたかを確認できます。`log answers` では、記録済みの質問の `Recommended` が `recommended` として `options` と回答の横に表示されます。以前の記録には `Recommended` がなく、これまでどおり読めます。
+
 ### 入力したキーとパスワード
 
 状態ファイル、`project-description.json`、監査シャードは作業とともにコミットされるため、AI-DLC はそれらを書く前に、キー、トークン、パスワードの形をしたものをマスクします。対象は、ベンダーのトークン（GitHub、GitLab、Slack、Stripe、OpenAI、Anthropic、Google、npm、Hugging Face、AWS のアクセスキー）、秘密鍵のブロック、JWT や `Bearer` トークン、アドレス中のパスワード（`postgres://app:[masked]@db`）、そしてシークレットの名前の後に設定された値（`password=`、`DB_PASSWORD=`、`GITHUB_TOKEN:`）のうち、英字と、数字または記号を含むものです（パスワードの名前の後では、`-`、`.`、`_` でつないだ単語も対象になります）。`$DB_PASSWORD` のような参照や、`your-api-key-here` のようなプレースホルダーはそのまま残ります。それ以外の言葉は入力したとおりに残ります。例: `**Person Reply**: Approve, the deploy key is [masked]`。メッセージ全体が残るのは `aidlc/.aidlc-sessions/` だけで、AI-DLC の `.gitignore` ブロックがこれをコミットから外します。メッセージにそうしたものが含まれていた場合、AI-DLC はチャットで一度そのことを伝えます。チャット自体はそれを受け取っているので、本物のキーであれば、発行元でキーを変更してください。マスクは形だけで判断するため、別の書き方をしたシークレット（`my password is hunter2`）は入力したとおりに残ります。doctor のバンドルは、同じ形とそれ以上をマスクします。
+
+### 誰が判断したか
+
+ステージの承認、変更依頼、スキップ、ジャンプ、検査のオン・オフ、変更された入力の許可を行うと、監査行に `**Git Name**: Jane Doe` のように Git の名前も記録されます。このプロジェクトで `git config user.name` が返す値（リポジトリの設定が優先され、なければグローバル設定）で、Unit ボードにも同じ名前が表示されます。チームでクローンを使う場合は、各人の行にそれぞれの名前が残ります。AI-DLC は名前を読み取るだけで、設定や入力の要求はせず、メールアドレスも記録しません。Git に名前がなければ記録しません。この名前は Git が示す操作者の名前であり、署名や本人確認には使えません。`/aidlc --status` は、直近の完了ステージを承認した人を `Last Completed: Requirements Analysis (approved by Jane Doe)` のように表示します。対象の監査行は、ハーネスのフォルダにある `knowledge/aidlc-shared/audit-format.md` の「Git Name」で確認できます。
 
 ### 監査イベントの流れ
 

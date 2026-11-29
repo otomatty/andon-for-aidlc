@@ -21,7 +21,8 @@ ahead of that run-stage. Adopt it for the whole run.
 
 ## The loop
 
-1. `directive = bun .claude/tools/aidlc-orchestrate.ts next --scope security-patch $ARGUMENTS`
+1. `directive = bun .claude/tools/aidlc-orchestrate.ts next --entry --scope security-patch`, whatever they typed after the command:
+   AI-DLC reads their line from its own record.
 2. Before acting on each directive, read
    `.claude/aidlc-common/protocols/stage-protocol.md` once per session,
    then read every
@@ -62,10 +63,8 @@ ahead of that run-stage. Adopt it for the whole run.
    Never use `report` as a fallback for an engine ask answer; a selected guard
    remedy may still explicitly name a stage report.
 3. `bun .claude/tools/aidlc-orchestrate.ts report --stage <directive.stage> --result <outcome> [--user-input '<text>']` only after acting on a stage directive. A redo, jump, or start-fresh request on re-entry is the sole non-stage report round-trip and uses `report --result resumed --choice <redo|jump|fresh>`.
-4. Pass `$ARGUMENTS` only to the first `next` in step 1: every later pass runs
-   bare `bun .claude/tools/aidlc-orchestrate.ts next`, with no `--scope` and no
-   `$ARGUMENTS` (repeating them would redo a jump or a setting the person
-   already asked for). Keep going until `directive.kind == done`. A `done`
+4. Every pass after step 1 runs bare `bun .claude/tools/aidlc-orchestrate.ts next`, with no
+   `--scope` and nothing else after it. Keep going until `directive.kind == done`. A `done`
    without `directive.workflow_continues` is the real end: present the
    completion summary and stop. A `done` that carries it only recorded a step:
    run that bare `next` at once and act on what it returns, with no completion
@@ -74,14 +73,14 @@ ahead of that run-stage. Adopt it for the whole run.
    `bun .claude/tools/aidlc-orchestrate.ts park --person-asked` instead and act on its
    `parked` directive.
 
-On that first `next`, pass `$ARGUMENTS` through verbatim after `--scope security-patch`; the engine parses
-any flags (`--status`, `--stage`, …) and the `--scope` from the
+That first `next --entry` carries none of the person's words, which AI-DLC reads from its own record,
+flags included; the `--scope` from the
 state file always wins on an existing workflow, so re-running a started workflow
 resumes it. To run a different scope, use `/aidlc --scope <other>` instead.
 
 ## Starting unrelated new work?
 
-Before you forward `$ARGUMENTS` on step 1, make the SAME recognise-vs-route
+Before step 1, make the SAME recognise-vs-route
 judgment the `/aidlc` orchestrator makes: does this input **continue** the
 active intent, or does it describe a **genuinely new, unrelated** piece of work?
 This matters most when the active intent is already **complete**: then `next`
@@ -97,8 +96,8 @@ preserving any `--request` id rather than rebuilding the request.
   names a distinct feature/bug/unit unrelated to the active intent's subject
   (`bun .claude/tools/aidlc.ts engine intent list --json` gives its `slug` and
   `status`).
-- **On genuine new-work, OFFER, never auto-create.** Surface an
-  `AskUserQuestion` showing the active intent and the proposed new one, **including
+- **On genuine new-work, OFFER, never auto-create.** Present a
+  structured question showing the active intent and the proposed new one, **including
   the scope you'd give the new intent**. Default that scope to this runner's baked
   `security-patch` (the new work is likely the same flavour that made the user reach for
   this command), but if the new work clearly fits a DIFFERENT scope, propose that
@@ -115,7 +114,6 @@ preserving any `--request` id rather than rebuilding the request.
   The engine returns a `print` directive naming the `intent-create` command
   (with the `--label '<2-3 word kebab essence>'` placeholder). Act on it exactly
   as the loop's `print` handling describes: create the intent, then re-run
-  `next` and carry on into the new work's first stage in this chat. Say the
-  narration's line about starting it in a clean chat once: it is an option for
-  the person, never a stop.
+  `next` and carry on into the new work's first stage in this chat. The line
+  about starting it in a clean chat is an option for the person, never a stop.
 - **On DECLINE**, proceed with the active intent, the normal loop above.

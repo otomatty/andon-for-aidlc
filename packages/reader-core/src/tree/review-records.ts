@@ -4,6 +4,7 @@ import { lstat, open, readdir } from "node:fs/promises";
 import path from "node:path";
 import { canonicalPath, guardPath, mapBounded, readBounded } from "@andon/core-utils";
 import type { Verdict } from "@andon/shared-types";
+import { gateStagesReopened } from "../audit/gate-stages.ts";
 import { LOCAL_AUDIT_DIRNAME, withoutLocalRecordCopies } from "../audit/local-record.ts";
 import { stageJumpReaches, stageOrderOf } from "../audit/stage-jump.ts";
 import { createReviewFreshnessReader } from "./review-freshness.ts";
@@ -36,7 +37,9 @@ const FIELDS = new Set([
   "Unit",
   "Bolt names",
   "Gate Stages",
+  "Skipped Stages",
   "Target",
+  "Unit Work",
   "Workflow",
   "Reviewer",
   "Iteration",
@@ -90,16 +93,21 @@ interface StateFacts {
 function boundaryAppliesTo(boundary: Fields, target: Fields, state: StateFacts): boolean {
   if (boundary.Event === "WORKFLOW_STARTED") return true;
   if (boundary.Event === "STAGE_JUMPED")
-    return stageJumpReaches(boundary.Target, target.Stage ?? "", state.order);
+    return stageJumpReaches(
+      boundary.Target,
+      target.Stage ?? "",
+      state.order,
+      boundary["Unit Work"],
+    );
   if (boundary.Event === "BOLT_STARTED") {
     return (boundary["Bolt names"] ?? "").split(",").some((unit) => unit.trim() === target.Unit);
   }
   if (boundary.Unit && boundary.Unit !== target.Unit) return false;
-  if (boundary.Event === "GATE_REJECTED") {
-    return (boundary["Gate Stages"] ?? boundary.Stage ?? "")
-      .split(",")
-      .some((stage) => stage.trim() === target.Stage);
-  }
+  if (boundary.Event === "GATE_REJECTED")
+    return (
+      target.Stage !== undefined &&
+      gateStagesReopened(boundary, boundary.Stage).includes(target.Stage)
+    );
   return (
     boundary.Event === "STAGE_STARTED" &&
     boundary.Stage === target.Stage &&

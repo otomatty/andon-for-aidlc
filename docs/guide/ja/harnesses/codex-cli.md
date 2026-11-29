@@ -4,10 +4,18 @@ Codex ランタイムは、フレームワークのハーネス配布の一つ�
 
 プロジェクトの `.codex/config.toml` の `developer_instructions` がオンボーディングを提供します。信頼したプロジェクトでは、ファイルを読ませなくてもセッションに届きます。`.codex/onboarding.md` は同じ内容の人間向けコピーです。ルートの `AGENTS.md` はこのコピーを案内するハーネス共通ブロックとなり、エンジンディレクトリの異なるハーネスと共有できます。新しいセッションでAI-DLCコマンドを尋ね、`$aidlc` と `.agents/skills/` が案内されることを確認してください。
 
+### ルートの指示ファイルの上書き
+
+Codex は各ディレクトリで `AGENTS.override.md`、`AGENTS.md` の順に確認し、最初に存在するファイルを選びます（[Codex のファイル選択処理](https://github.com/openai/codex/blob/rust-v0.163.0/codex-rs/core/src/agents_md.rs)）。上書きファイルが空か空白だけの場合は、指示が追加されず、`AGENTS.md` も読みません。`AGENTS.override.md` という名前のディレクトリは対象外ですが、指示ファイルへのシンボリックリンクは対象です。
+
+doctor は Codex が選ぶルートのファイルを確認し、上書きファイルが優先されるときはその名前を示します。AI-DLC のブロックがないか変更されていれば、助言として警告します。Codex が上書きファイルを読んでいる場合も、config や更新を妨げる `AGENTS.md` の壊れたブロックを報告します。doctor はどちらのファイルも編集しません。
+
+`AGENTS.override.md` は利用者のファイルです。AI-DLC はそこに書き込まず、config とセッション開始は AI-DLC のブロックを `AGENTS.md` に置きます。どちらの場合も、AI-DLC 自身の指示は `.codex/config.toml` から Codex に届くため、上書きファイルへのコピーは任意です。Codex にそのブロックも読ませたい場合は、`<!-- BEGIN AI-DLC:agents -->` から `<!-- END AI-DLC:agents -->` までを `AGENTS.md` から、自分の記述を残したまま上書きファイルにコピーしてください。更新でブロックが変わったら、再度コピーします。壊れたり重複したりしたブロックにはコピーを追加せず、壊れたマーカー行ごと該当ブロックを置き換えてください。
+
 ## 前提条件
 
 - **Codex CLI >= 0.145.0** — それより前のリリースは、ターン途中の自動コンパクションのあと compact 由来の `SessionStart` を遅らせるので、復元したワークフローの使命無しでモデルの継続が 1 回実行されることがあります。0.139.0 より前は、サブエージェントの役割帰属とハイフン付きエージェント TOML の解決も信頼できません。`/aidlc --doctor` がピンを案内します。確認は `codex --version`。
-- **bun** は、ソース／開発用の `dist/` 投影を生成または実行するときだけです。ネイティブ導入と版付きリリースランタイムは自己完結です。
+- **bun** は、ソース／開発用の `dist/` 投影を生成・実行するとき、または版付きの手動コピー用ランタイムを使うときだけ必要です。ネイティブ導入は自己完結です。
 - **対象プロジェクトが Git リポジトリであること** — Codex がプロジェクトの `.codex/hooks.json` を見つけるのはその中だけです。ネイティブインストーラと AI-DLC ランタイム自体は Git に依存しません。
 - **モデルプロバイダー** — 同梱設定はプロバイダーを選びません。`~/.codex/config.toml` からプロバイダー、認証、モデル、コンテキスト長、reasoning effortを継承します。agentもモデルを継承し、balanced reviewerはmediumのeffort上限だけを持ちます。プロバイダー設定はユーザーファイルへ置きます。プロジェクトの `model_provider` / `model_providers` は使われません。信頼済みプロジェクトの `model` などはユーザー設定より優先するため、共有上書きが必要な場合だけ追加します。
 
@@ -30,7 +38,7 @@ codex
 
 インストーラは、リリースのメタデータ、実行ファイル、全ハーネスのランタイムアーカイブを、公開された SHA-256 チェックサムに対して検証します。入れたランタイムに Bun、Node.js、Git は不要です。ハーネスの選択は `aidlc config` で行います。
 
-Windows では `install.ps1` をダウンロードし、`& $installer` で実行します。アカウントの範囲、User PATH への自動登録、`-NoModifyPath` については [Windows でのインストール](../18-install-and-lifecycle.md#windows-powershell) を見てください。エアギャップのパッケージでは、Unix は `install.sh --from <release-directory> --offline`、Windows は `& $installer -From <release-directory> -Offline` です。
+Windows では `install.ps1` をダウンロードし、その PowerShell ウィンドウで `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` を実行してスクリプトの実行を許可してから、`& $installer` で実行します。アカウントの範囲、User PATH への自動登録、`-NoModifyPath` については [Windows でのインストール](../18-install-and-lifecycle.md#windows-powershell) を見てください。エアギャップのパッケージでは、Unix は `install.sh --from <release-directory> --offline`、Windows は同じ `Set-ExecutionPolicy` の行を実行してから `& $installer -From <release-directory> -Offline` を実行します。
 
 `aidlc config` は Codex シェルを投影し、`.gitignore` と `AGENTS.md` の AI-DLC ブロックをマージし、`.codex/config.toml`、フック、権限ルール、対応する `.codex/trust-seed.toml` を書きます。それらのフックが実行される前に、Codex はプロジェクト固有のフック信頼操作を 1 回求めます:
 
@@ -48,10 +56,25 @@ Windows では `install.ps1` をダウンロードし、`& $installer` で実行
 1. 配布をプロジェクトへコピーします（プロジェクトは **git リポジトリ** である必要があります。Codex がプロジェクトの `.codex/hooks.json` を見つけるのはその中だけです）:
 
    ```bash
-   cp -r "$RUNTIME_ROOT/codex/.codex/"  your-project/.codex/
-   cp -r "$RUNTIME_ROOT/codex/.agents/" your-project/.agents/
+   mkdir -p your-project/.codex/before-aidlc
+   # The copy replaces .codex/config.toml, hooks.json and rules/default.rules; keep the project's own first.
+   if [ -f your-project/.codex/config.toml ]; then
+     cp your-project/.codex/config.toml your-project/.codex/before-aidlc/config.toml
+   fi
+   for f in hooks.json rules/default.rules; do
+     if [ -f "your-project/.codex/$f" ] && [ ! -f "your-project/.codex/before-aidlc/$(basename "$f")" ]; then
+       cp "your-project/.codex/$f" "your-project/.codex/before-aidlc/$(basename "$f")"
+     fi
+   done
+   cp -R "$RUNTIME_ROOT/codex/.codex/." your-project/.codex/
+   if [ -f your-project/.codex/before-aidlc/config.toml ]; then
+     cp your-project/.codex/before-aidlc/config.toml your-project/.codex/config.toml
+   fi
+   cp -R "$RUNTIME_ROOT/codex/.agents/." your-project/.agents/
    cp -r "$RUNTIME_ROOT/codex/aidlc/"   your-project/aidlc/      # the workspace shell (spaces/default/memory) — a sibling of .codex/, not inside it
    ```
+
+   コピーでは `.codex/config.toml`、`.codex/hooks.json`、`.codex/rules/default.rules` が置き換わります。この手順は先にプロジェクトのファイルを `.codex/before-aidlc/` に保存します。`.codex/` を Git の追跡対象外にしていれば、バックアップも対象外です。以前に保存した `hooks.json` や `default.rules` は上書きしません。その後 `config.toml` を元に戻し、手順 2 で元の設定を保ったまま AI-DLC の設定を足します。Codex プロジェクトの `hooks.json` と `default.rules` は AI-DLC が管理し、同梱版と異なる場合は手順 2 が競合で止まります。バックアップに独自のフックやルールがあれば移してください。Codex は `~/.codex/hooks.json` と `.codex/config.toml` の `[hooks]` テーブルのフックも実行し、一つのフォルダに両方あれば起動時に警告します。`.codex/rules/` と `~/.codex/rules/` のルールも読むので、`.codex/rules/project.rules` のような別名のファイルに独自のルールを保存できます。新規導入では保存するものはありません。`cp -R <src>/. <dst>/` は、`your-project/.codex` が存在するかどうかにかかわらず、Linux、macOS、Git Bash でフォルダの中身をコピーします。
 
    `aidlc/` ディレクトリはワークスペースシェルです。エンジンが読む、あらかじめ組んである `aidlc/spaces/default/memory/` の方法論ツリーを同梱します。`.codex/` の **兄弟** なので、別途コピーします（または `$RUNTIME_ROOT/codex/` 一式をまとめてコピーします）。ないと `$aidlc --doctor` の "workspace shell ready" 検査が落ちます。
 
@@ -89,7 +112,7 @@ Windows では `install.ps1` をダウンロードし、`& $installer` で実行
    bun .codex/tools/aidlc-utility.ts doctor
    ```
 
-版付きランタイムはネイティブの `aidlc` コマンドを使います。Bun 形の投影が要るフレームワーク開発者は、リポジトリを clone し、`bun install --frozen-lockfile` と `bun scripts/package.ts` を実行し、無視されるローカル `dist/codex/` 出力を使えます。ソースチェックアウトの trust 生成は、それらの Bun 形フックコマンド向けであり、ネイティブランタイムでは使いません。
+Bun 形の投影が要るフレームワーク開発者は、リポジトリを clone し、`bun install --frozen-lockfile` と `bun scripts/package.ts` を実行し、無視されるローカル `dist/codex/` 出力を使えます。ソースチェックアウトの trust 生成は、それらの Bun 形フックコマンド向けであり、ネイティブランタイムでは使いません。
 
 ## 更新と版のずれ
 
@@ -139,4 +162,4 @@ bun scripts/package.ts --check        # build twice and byte-compare (every harn
 - [スコープ・深度・テスト戦略](../05-scopes-and-depth.md) — 作業に合う実行範囲の選び方。
 - [用語集](../glossary.md) — 用語の定義。
 
-ほかのハーネス: [Kiro IDE で AI-DLC を動かす](kiro-ide.md) · [Cursor で AI-DLC を動かす](cursor.md) · [ハーネス一覧](README.md)。
+ほかのハーネス: [Kiro で AI-DLC を動かす](kiro.md) · [Cursor で AI-DLC を動かす](cursor.md) · [ハーネス一覧](README.md)。

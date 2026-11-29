@@ -1,6 +1,6 @@
 # 開発者リファレンス概要
 
-> [AI-DLC ドキュメント](https://github.com/awslabs/aidlc-workflows/blob/6a378b53c0a4fe0641ed7d8de8dfff94264d5b6a/docs/README.md) の一部 · [ユーザーガイド](../guide/00-introduction.md) · [ハーネスエンジニアガイド](../harness-engineering/00-overview.md) · **開発者リファレンス**
+> [AI-DLC ドキュメント](../README.md) の一部 · [ユーザーガイド](../guide/00-introduction.md) · [ハーネスエンジニアガイド](../harness-engineering/00-overview.md) · **開発者リファレンス**
 
 このリファレンスは、AI-DLC の内部アーキテクチャと実装を文書化したものです。対象は、AI-DLC のコードベース自体、つまりオーケストレーター、フック、CLI ツール、ステージグラフのコンパイルパイプライン、監査分類体系、テストスイートを変更するコントリビューターです。
 
@@ -22,15 +22,15 @@ AI-DLC を**使って**ソフトウェアを作るなら、まず [ユーザー�
 | [プレーンアーキテクチャ](02-plane-architecture.md) | コントロール / データ / マネジメントプレーンの分離とその境界 |
 | [オーケストレーター](03-orchestrator.md) | `SKILL.md` コンダクター: 転送ループ、ゲート儀式、それが駆動する状態機械 |
 | [ステージプロトコル](04-stage-protocol.md) | 振る舞い契約: 承認ゲート、コンプライアンスチェックリスト |
-| [ステージ群](https://github.com/awslabs/aidlc-workflows/blob/6a378b53c0a4fe0641ed7d8de8dfff94264d5b6a/docs/reference/04-stages/) | フェーズごとのステージ文書（5 ファイル） |
+| [ステージ群](04-stages/) | フェーズごとのステージ文書（5 ファイル） |
 | [エージェントシステム](05-agent-system.md) | エージェント構造、フロントマター契約、設定マトリクス |
-| [フックとツール](06-hooks-and-tools.md) | フックシステム、CLI ツール、131 イベントの監査分類体系 |
+| [フックとツール](06-hooks-and-tools.md) | フックシステム、CLI ツール、134 イベントの監査分類体系 |
 | [センサーシステム](07-sensor-system.md) | センサーマニフェストのスキーマ、PULL インポート、発火モデル、既定重大度 |
 | [ルールシステム](08-rule-system.md) | ルールファイル配置、スコープ導出、レイヤーチェーン解決器、競合ゲート |
 | [テスト](09-testing.md) | テストピラミッド、ティア、スタブ、フィクスチャ、テストレジストリ |
 | [ナレッジシステム](10-knowledge-system.md) | 2 層アーキテクチャ、DocumentKB 導出カタログ、読み込み順、テンプレート |
 | [コントリビューション](11-contributing.md) | 開発ワークフロー、ユーティリティハンドラ追加チェックリスト、ドキュメント方針 |
-| [状態機械](12-state-machine.md) | ワークフロー / フェーズ / ステージの状態機械、131 イベント分類体系、監査ファースト規則 |
+| [状態機械](12-state-machine.md) | ワークフロー / フェーズ / ステージの状態機械、134 イベント分類体系、監査ファースト規則 |
 | [ランタイムグラフ](13-runtime-graph.md) | コンパイル済み成果物 `runtime-graph.json`: ステージグラフのデータプレーン鏡像 |
 | [ハーネスプリミティブ対応](14-claude-features.md) | AI-DLC の各概念を各ハーネスのネイティブ機能へどう対応付けるか（Claude Code を詳説） |
 | [ステージ定義](15-stage-definition.md) | YAML フロントマター契約、3 区画本文、コンパイルパイプライン |
@@ -40,17 +40,17 @@ AI-DLC を**使って**ソフトウェアを作るなら、まず [ユーザー�
 | [サプライチェーンセキュリティ](19-supply-chain-security.md) | リリース証明、SLSA 来歴、チェックサム、ワークフローの保護、インストーラーの防御、所有権、企業向けの転送経路 |
 | [コミット来歴](20-commit-provenance.md) | コミットからレビュー済み Unit への、内容に基づく帰属: コミットされたレビュー済みソースの証拠、`aidlc attest resolve`、`SOURCE_COMMITTED` アンカー |
 | [図版集](diagrams.md) | Mermaid 図を 1 か所に集約 |
-| [エージェント群](https://github.com/awslabs/aidlc-workflows/blob/6a378b53c0a4fe0641ed7d8de8dfff94264d5b6a/docs/reference/agents/) | 技術的なエージェントリファレンス（フロントマター、ツール、ステージ担当） |
+| [エージェント群](agents/) | 技術的なエージェントリファレンス（フロントマター、ツール、ステージ担当） |
 
 ## どう読めばよいか
 
 - **新しい関心事（ルール、方法論、ナレッジの事実）はどこへ置くべきか?** [アーキテクチャ: 設定レイヤー](01-architecture.md#設定レイヤー) を読んでください。著述者 × 消費時点の 2 軸モデルと境界テストで、正しいファイルへ振り分けられます。
-- **新しいステージを追加したい?** [ステージプロトコル](04-stage-protocol.md)、次に [ステージ群](https://github.com/awslabs/aidlc-workflows/blob/6a378b53c0a4fe0641ed7d8de8dfff94264d5b6a/docs/reference/04-stages/) の該当フェーズファイル、続いて [コントリビューション](11-contributing.md) を読んでください。
+- **新しいステージを追加したい?** [ステージプロトコル](04-stage-protocol.md)、次に [ステージ群](04-stages/) の該当フェーズファイル、続いて [コントリビューション](11-contributing.md) を読んでください。
 - **ステージ定義フォーマットを変えたい?** どのステージ `.md` を編集する前でも [ステージ定義](15-stage-definition.md) を読んでください。ステージファイル形式はデータ駆動で、実行時はコンパイル済み JSON を読みます。
 - **成果物を追加または改名したい?** [成果物語彙](16-artifact-vocabulary.md) を読んでください。この章は命名規則、安定性方針（改名/削除 = メジャー、追加 = マイナー）を説明し、ライブ一覧を見る `aidlc engine graph artifacts` へ案内します。レジストリはステージファイルから導出されるもので、手書きではありません。
 - **新しいスコープを追加したい?** [コントリビューション: スコープの追加](11-contributing.md#スコープの追加) を読んでください。スコープはファイル著述型であり、`.claude/scopes/aidlc-<name>.md` 1 つと、各所属ステージの `scopes:` タグで定義できます。TypeScript 編集は不要です。
 - **新しいエージェントを追加したい?** [コントリビューション: エージェントの追加](11-contributing.md#エージェントの追加) を読んでください。エージェントは `.md` フロントマターでデータ駆動化されており、TypeScript 編集は不要です。
-- **エージェントを変更したい?** [エージェントシステム](05-agent-system.md) と [エージェント群](https://github.com/awslabs/aidlc-workflows/blob/6a378b53c0a4fe0641ed7d8de8dfff94264d5b6a/docs/reference/agents/) の該当ファイルを読んでください。
+- **エージェントを変更したい?** [エージェントシステム](05-agent-system.md) と [エージェント群](agents/) の該当ファイルを読んでください。
 - **フックを触る?** [フックとツール](06-hooks-and-tools.md) と [テスト](09-testing.md) のフック用テストパターンを読んでください。
 - **オーケストレーターを変えたい?** [オーケストレーター](03-orchestrator.md) と [アーキテクチャ](01-architecture.md) を読んでください。監査イベントを追加・変更するなら、先に [状態機械](12-state-machine.md) を読んでください。差分監視テストが未対応を確実に拾います。
 

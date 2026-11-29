@@ -15,8 +15,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseDoctorOutput } from "../packages/vscode-extension/src/doctor-output.ts";
-import { readFrom, workflowsTarget } from "./check-workflows-compatibility.ts";
+import { readFrom, workflowsTarget } from "./lib/workflows-pin.ts";
 import {
+  checkCapturedVersion,
   checkDoctorEvidence,
   compareDoctorContract,
   DOCTOR_FIXTURES,
@@ -82,12 +83,57 @@ function broken(change: (value: DoctorRegistry) => void): string[] {
 }
 
 describe("Doctor release evidence", () => {
+  it.each([
+    ["2.11.3", "kiro", "kiro-v2"],
+    ["2.11.4", "kiro-v2", "kiro"],
+    ["2.11.5", "kiro-v2", "kiro"],
+  ])("checks the Kiro runtime stamp against release %s", (version, name, otherName) => {
+    const capture = { version, harness: "kiro" };
+    const expected = (harness: string) => ({
+      code: 0,
+      counts: { passed: 1, warnings: 0, failed: 0 },
+      checks: [
+        {
+          section: "project",
+          status: "ok",
+          originalLabel: `Project runtime stamp: ${version} (${harness})`,
+        },
+      ],
+    });
+    expect(() => checkCapturedVersion(capture, expected(name))).not.toThrow();
+    expect(() => checkCapturedVersion(capture, expected(otherName))).toThrow("runtime stamp");
+  });
+
   it("requires actual target captures and validates every committed file and translation", () => {
     expect(release?.kind).toBe("captured");
     expect(release?.captures?.length).toBeGreaterThanOrEqual(
       DOCTOR_PLATFORMS.length * REQUIRED_DOCTOR_CASES.length,
     );
     expect(checkDoctorEvidence(root, target)).toEqual([]);
+  });
+  it("validates optional dependency review metadata", () => {
+    const previous = "2.11.3";
+    expect(
+      broken((r) => {
+        targetRelease(r).release.dependencyReview = {
+          comparedWithVersion: previous,
+          changedFileCount: 101,
+        };
+      }),
+    ).toEqual([]);
+    for (const [comparedWithVersion, changedFileCount] of [
+      ["2.8.2", 1],
+      [target.version, 1],
+      ["0.0.0", 1],
+      [previous, -1],
+      [previous, 1.5],
+    ] as const) {
+      expect(
+        broken((r) => {
+          targetRelease(r).release.dependencyReview = { comparedWithVersion, changedFileCount };
+        }).join("\n"),
+      ).toContain("invalid Doctor dependency review metadata");
+    }
   });
   it.each(release?.captures ?? [])(
     "parses the real $platform/$channel/$harness/$scenario report via the supported version entry",

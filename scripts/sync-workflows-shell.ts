@@ -29,15 +29,9 @@
  * drift nobody notices. The sync PR therefore lands as `release:skip` by default;
  * swap the label if you land user-visible work on the branch alongside it.
  *
- * THE MIRROR DELETES, AND IT OVERWRITES LOCAL PATCHES. A stage or agent upstream
- * removed has to disappear here too, or the gate keeps passing against a file the
- * framework no longer has. The only exceptions are each harness's `localOnly`
- * paths and the gitignored per-user settings. That includes overwriting
- * `.cursor/hooks/aidlc-cursor-adapter.ts`, which this repository patches — and
- * that is the intended upgrade path, not an accident: the patch's own comment
- * says it is "re-applied on each engine upgrade", and the repo-authored
- * `aidlc-cursor-adapter.test.ts` pins it, so losing it turns the gate red instead
- * of passing silently. The PR body names every file the mirror rewrote.
+ * The mirror deletes retired upstream files and preserves `localOnly` paths
+ * and gitignored per-user settings. It validates local patches against the
+ * new upstream sources before writing either shell.
  */
 import { createHash } from "node:crypto";
 import {
@@ -57,7 +51,9 @@ import {
   UPSTREAM_REPO_URL,
   upstreamBlobUrl,
 } from "../packages/shared-types/src/index.ts";
-import { parseAidlcVersion, unportablePaths } from "./sync-official-docs.ts";
+import { planShellPatches, SHELL_OVERRIDES, shellHash } from "./shell-patches.ts";
+import { unportablePaths } from "./lib/portable-paths.ts";
+import { parseAidlcVersion } from "./lib/workflows-pin.ts";
 
 /** Where the framework version sits inside every harness tree. */
 const VERSION_REL = path.join("tools", "aidlc-version.ts");
@@ -112,9 +108,7 @@ export const HARNESSES: readonly Harness[] = [
       // a patched file as pristine. It goes stale on every mirror instead, and
       // the PR body says which managed files moved.
       "aidlc-install.json",
-      // Repo-authored, and the reason the mirror can overwrite the adapter
-      // safely: it pins the local patch, so losing the patch turns the gate red
-      // rather than passing silently.
+      // Repo-authored regression test for the adapter patch.
       "hooks/aidlc-cursor-adapter.test.ts",
       "scopes/aidlc-prd-implementation.md",
       "skills/verify-andon",
@@ -196,6 +190,10 @@ export function walkShellFiles(root: string): Map<string, string> {
   return out;
 }
 
+function isLocalOnly(localOnly: ReadonlySet<string>, rel: string): boolean {
+  return [...localOnly].some((owned) => rel === owned || rel.startsWith(`${owned}/`));
+}
+
 /** Pure: every filesystem decision this script makes is visible here. */
 export function planShellSync(
   upstream: ReadonlyMap<string, string>,
@@ -209,7 +207,7 @@ export function planShellSync(
     // Before the hash comparison, not inside one branch of it: a path this
     // repository owns stays ours even if upstream starts publishing one at the
     // same name. The PR body still reports the collision as preserved.
-    if ([...localOnly].some((owned) => rel === owned || rel.startsWith(`${owned}/`))) {
+    if (isLocalOnly(localOnly, rel)) {
       plan.preserved.push(rel);
       continue;
     }
@@ -220,7 +218,7 @@ export function planShellSync(
   }
   for (const rel of local.keys()) {
     if (upstream.has(rel) || ignored.has(rel)) continue;
-    if ([...localOnly].some((owned) => rel === owned || rel.startsWith(`${owned}/`))) {
+    if (isLocalOnly(localOnly, rel)) {
       plan.preserved.push(rel);
       continue;
     }
@@ -256,8 +254,9 @@ export function applyShellSync(input: {
   upstreamShellRoot: string;
   localRel: string;
   plan: ShellPlan;
+  patchedContents?: ReadonlyMap<string, string>;
 }): void {
-  const { workspaceRoot, upstreamShellRoot, localRel, plan } = input;
+  const { workspaceRoot, upstreamShellRoot, localRel, plan, patchedContents } = input;
   const localRoot = path.join(workspaceRoot, localRel);
   // Deletions first: upstream can replace a directory `tools/data/` with a file
   // named `data`, which reaches the plan as a write plus the deletions of
@@ -272,7 +271,9 @@ export function applyShellSync(input: {
     // but the empty directory still occupies the destination name.
     rmSync(dest, { recursive: true, force: true });
     mkdirSync(path.dirname(dest), { recursive: true });
-    copyFileSync(resolveUnder(upstreamShellRoot, rel), dest);
+    const content = patchedContents?.get(`${localRel}/${rel}`);
+    if (content === undefined) copyFileSync(resolveUnder(upstreamShellRoot, rel), dest);
+    else writeFileSync(dest, content);
   }
 }
 
@@ -327,8 +328,7 @@ export type HarnessResult = {
  *     plain write, never an overwrite, and is stale exactly when upstream has
  *     changed it since the manifest was recorded.
  *
- * `hashAfter` is what each path will hash to once the sync lands -- upstream's
- * map, since every written file ends up byte-identical to upstream. A path
+ * `hashAfter` is what each path will hash to once the sync lands. A path
  * absent from it was deleted, and a manifest entry for an absent file is
  * always stale.
  */
@@ -368,8 +368,9 @@ export function formatShellPrBody(input: {
   previousVersion: string | null;
   upstreamSha: string;
   results: readonly HarnessResult[];
+  patchReport: readonly string[];
 }): string {
-  const { version, previousVersion, upstreamSha, results } = input;
+  const { version, previousVersion, upstreamSha, results, patchReport } = input;
   const trees = results.map((result) => `\`${result.harness.upstreamRel}\``).join(" と ");
   const lines = [
     `Automated mirror of [${UPSTREAM_REPO_SLUG}](${UPSTREAM_REPO_URL}) の ${trees}（ワークスペースシェル、既定ブランチ）。`,
@@ -415,9 +416,12 @@ export function formatShellPrBody(input: {
     "",
     "`.claude/` と `.cursor/` は VSIX に同梱されず（`.vscodeignore` は `dist/` と `media/` のみ）、実行時のドキュメント解決はユーザ側の `docsRepoPath` を見ます。ここでのハーネスツリーは品質ゲートのフィクスチャ（`data-lint` が bridge-map の 33 エントリをステージツリーに対して検証する）であり、更新そのものはユーザに見える変更ではありません。ユーザに見える変更をこのブランチに載せた場合はラベルを貼り替えてください。",
     "",
+    "## ローカルパッチの適用結果",
+    "",
+    ...patchReport.map((entry) => `- ${entry}`),
+    "",
     "## Review checklist",
     "",
-    "- [ ] `.cursor/hooks/aidlc-cursor-adapter.ts` のローカルパッチ（PR #43）を再適用した。ミラーは upstream 版で上書きするため、パッチが消えると `aidlc-cursor-adapter.test.ts` が落ちます（それが検出手段です）",
     "- [ ] 上記の `aidlc-install.json` を再生成した",
     "- [ ] 下の互換性チェックで挙がった項目に対応した（bridge-map / agent-map / shared-types / stage-map）",
     "- [ ] `AGENTS.md` の冒頭が記載しているバージョン表記を更新した",
@@ -473,7 +477,6 @@ function run(argv: string[]): string[] {
   const planned: Array<{
     harness: Harness;
     upstreamShellRoot: string;
-    plan: ShellPlan;
     upstreamFiles: Map<string, string>;
   }> = [];
   const versions = new Map<string, string>();
@@ -501,9 +504,43 @@ function run(argv: string[]): string[] {
     // The first harness that reports one wins; upstream versions are checked
     // for agreement below, so any of them describes the repository.
     previousVersion = previousVersion ?? readShellVersion(localShellRoot);
+    planned.push({ harness, upstreamShellRoot, upstreamFiles });
+  }
+
+  // Lockstep, enforced rather than assumed. If upstream ever ships harness
+  // trees at different versions, mirroring them would import that split into
+  // this repository and quietly violate AGENTS.md.
+  const distinct = [...new Set(versions.values())];
+  if (distinct.length !== 1) {
+    const detail = [...versions].map(([id, value]) => `${id}=${value}`).join(", ");
+    throw new Error(`upstream harness versions disagree (${detail}); refusing to split lockstep`);
+  }
+  const version = distinct[0];
+  if (version === undefined) throw new Error("no harness produced a version");
+
+  const patches = planShellPatches(workspaceRoot, (target) => {
+    const slash = target.indexOf("/");
+    const relative = target.slice(slash + 1);
+    const tree = planned.find(({ harness }) => harness.localRel === target.slice(0, slash));
+    if (
+      !tree?.upstreamFiles.has(relative) ||
+      tree.harness.ignored.has(relative) ||
+      isLocalOnly(tree.harness.localOnly, relative)
+    ) {
+      throw new Error("target is absent from the upstream mirror");
+    }
+    return readFileSync(resolveUnder(tree.upstreamShellRoot, relative), "utf8");
+  });
+
+  // Use final bytes to detect changes and report stale installer hashes.
+  const ready = planned.map(({ harness, upstreamShellRoot, upstreamFiles }) => {
+    for (const [target, content] of patches.contents) {
+      if (target.startsWith(`${harness.localRel}/`))
+        upstreamFiles.set(target.slice(harness.localRel.length + 1), shellHash(content));
+    }
     const plan = planShellSync(
       upstreamFiles,
-      walkShellFiles(localShellRoot),
+      walkShellFiles(path.join(workspaceRoot, harness.localRel)),
       harness.localOnly,
       harness.ignored,
     );
@@ -522,23 +559,20 @@ function run(argv: string[]): string[] {
         `${harness.localRel}: paths are not portable across supported OSes: ${unportable.join(", ")}`,
       );
     }
-    planned.push({ harness, upstreamShellRoot, plan, upstreamFiles });
-  }
+    return { harness, upstreamShellRoot, plan, upstreamFiles };
+  });
 
-  // Lockstep, enforced rather than assumed. If upstream ever ships harness
-  // trees at different versions, mirroring them would import that split into
-  // this repository and quietly violate AGENTS.md.
-  const distinct = [...new Set(versions.values())];
-  if (distinct.length !== 1) {
-    const detail = [...versions].map(([id, value]) => `${id}=${value}`).join(", ");
-    throw new Error(`upstream harness versions disagree (${detail}); refusing to split lockstep`);
-  }
-  const version = distinct[0];
-  if (version === undefined) throw new Error("no harness produced a version");
-
+  const overridesPath = path.join(workspaceRoot, SHELL_OVERRIDES);
+  const hashesChanged = readFileSync(overridesPath, "utf8") !== patches.overrides;
   const results: HarnessResult[] = [];
-  for (const { harness, upstreamShellRoot, plan, upstreamFiles } of planned) {
-    applyShellSync({ workspaceRoot, upstreamShellRoot, localRel: harness.localRel, plan });
+  for (const { harness, upstreamShellRoot, plan, upstreamFiles } of ready) {
+    applyShellSync({
+      workspaceRoot,
+      upstreamShellRoot,
+      localRel: harness.localRel,
+      plan,
+      patchedContents: patches.contents,
+    });
     const manifest = path.join(workspaceRoot, harness.localRel, "aidlc-install.json");
     // Every path the sync touches -- overwrites are a subset of writes, and a
     // delete leaves a manifest entry pointing at a file that is now gone.
@@ -555,10 +589,18 @@ function run(argv: string[]): string[] {
     results.push({ harness, plan, staleManaged });
   }
 
+  if (hashesChanged) writeFileSync(overridesPath, patches.overrides);
+
   if (prBodyPath !== undefined) {
     writeFileSync(
       path.resolve(prBodyPath),
-      formatShellPrBody({ version, previousVersion, upstreamSha, results }),
+      formatShellPrBody({
+        version,
+        previousVersion,
+        upstreamSha,
+        results,
+        patchReport: patches.report,
+      }),
     );
   }
 
@@ -575,7 +617,8 @@ function run(argv: string[]): string[] {
     `deleted=${deleted}`,
     `preserved=${total((plan) => plan.preserved.length)}`,
     `stale_manifests=${results.reduce((sum, result) => sum + result.staleManaged.length, 0)}`,
-    `changed=${written > 0 || deleted > 0}`,
+    `changed=${written > 0 || deleted > 0 || hashesChanged}`,
+    ...patches.report.map((entry) => `shell_patch=${entry}`),
   ];
   for (const { harness, plan } of results) {
     out.push(

@@ -378,6 +378,84 @@ describe("native setup", () => {
     expect(runner.mock.calls.flat(2)).not.toContain("--force");
   });
 
+  it.each([
+    ["2.11.3", "kiro", "kiro"],
+    ["2.11.5", "kiro", "kiro-v2"],
+    ["2.11.3", "kiro-ide", "kiro-ide"],
+    ["2.11.5", "kiro-ide", "kiro-ide"],
+  ] as const)("uses %s to configure %s with --harness %s", async (version, harness, arg) => {
+    const runner = vi.fn<SetupRunner>().mockResolvedValue(plan);
+    await configureNative({ ...native, version }, "/project", harness, vi.fn(), runner);
+    for (const [, args] of runner.mock.calls.slice(0, 2)) {
+      expect(args[args.indexOf("--harness") + 1]).toBe(arg);
+    }
+    expect(runner.mock.calls[0]?.[1]).toContain("--dry-run");
+    expect(runner.mock.calls[1]?.[1]).toContain("--plan-token");
+  });
+
+  it("stops before applying a plan for a different distribution", async () => {
+    const runner = vi.fn<SetupRunner>().mockResolvedValue({
+      ...ok,
+      stdout: JSON.stringify({
+        ok: true,
+        data: { planToken: "exact-plan", distribution: "kiro-ide" },
+      }),
+    });
+    const onApplyStart = vi.fn();
+    await expect(
+      configureNative({ ...native, version: "2.11.5" }, "/project", "kiro", vi.fn(), runner, {
+        onApplyStart,
+      }),
+    ).rejects.toThrow(
+      "Kiro CLI (V2) を設定しようとしましたが、AI-DLC は Kiro として設定しようとしました。プロジェクトは変更していません。",
+    );
+    expect(runner).toHaveBeenCalledOnce();
+    expect(onApplyStart).not.toHaveBeenCalled();
+  });
+
+  it("asks for an update when config reports a newer project without applying", async () => {
+    const runner = vi.fn<SetupRunner>().mockResolvedValue({
+      ...ok,
+      code: 5,
+      stdout: JSON.stringify({
+        ok: true,
+        code: 5,
+        status: "action-needed",
+        message: "Nothing changed. To take the project down: aidlc config --pin 2.11.5 --yes",
+        data: { projectDir: "/project", changed: false },
+      }),
+    });
+    const log = vi.fn();
+    await expect(
+      configureNative({ ...native, version: "2.11.5" }, "/project", "kiro", log, runner),
+    ).rejects.toThrow(
+      "プロジェクトの aidlc-workflows は、この PC の AI-DLC より新しいバージョンです。Andon と AI-DLC 本体を更新してください。",
+    );
+    expect(runner).toHaveBeenCalledOnce();
+    expect(log.mock.calls.flat().join("\n")).not.toContain("--pin");
+  });
+
+  it("logs notes from the dry run and the applied config with the command name", async () => {
+    const runner = vi
+      .fn<SetupRunner>()
+      .mockResolvedValueOnce({
+        ...ok,
+        stdout: JSON.stringify({
+          data: { planToken: "exact-plan", distribution: "kiro", notes: ["Preview note", null] },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ...ok,
+        stdout: JSON.stringify({ data: { notes: ["Apply note"] } }),
+      })
+      .mockResolvedValueOnce(doctorResult);
+    const log = vi.fn();
+    await configureNative({ ...native, version: "2.11.5" }, "/project", "kiro", log, runner);
+    expect(log).toHaveBeenCalledWith("aidlc config --dry-run の注記: Preview note");
+    expect(log).toHaveBeenCalledWith("aidlc config --plan-token の注記: Apply note");
+    expect(log).not.toHaveBeenCalledWith("aidlc config --dry-run の注記: null");
+  });
+
   it("switches the machine-active runtime without rewriting project files", async () => {
     const runner = vi.fn().mockResolvedValue(ok);
     await useNative(native, "2.8.1", vi.fn(), runner);

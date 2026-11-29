@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { compareByTime } from "../src/audit/events.ts";
 import { deriveLegacyApprovalIntervals, deriveMeasurementIntervals } from "../src/audit/intervals.ts";
 import { parseMeasurementBlocks, TIMING_FIELDS } from "../src/audit/measurement-events.ts";
+import { isWorkObservation } from "../src/timing/policy.ts";
 
 const BASE = Date.parse("2026-09-15T01:00:00Z");
 const minute = (n: number) => BASE + n * 60_000;
@@ -34,6 +35,30 @@ const approve = (at: number, fields: Record<string, string> = stage) =>
   event("GATE_APPROVED", at, fields);
 
 describe("measurement block normalization", () => {
+  it.each([true, false])("only observes activity for a surviving human turn (withdrawn: %s)", (withdrawn) => {
+    const rows = [
+      event("WORKFLOW_PARKED", 0),
+      event("HUMAN_TURN", 1, { Workflow: "main", "Message Id": "a" }),
+      event("HOST_TURN", 2, { "Message Id": withdrawn ? "a" : "b" }),
+      event("WORKFLOW_UNPARKED", 3),
+    ];
+    const text = rows
+      .map((row) =>
+        Object.entries({ Event: row.event, Timestamp: row.timestamp, ...row.fields })
+          .map(([name, value]) => `**${name}**: ${value}`)
+          .join("\n"),
+      )
+      .join("\n---\n");
+    const parsed = parseMeasurementBlocks(text, "a", TIMING_FIELDS).events.map((row) => ({
+      ...row,
+      stage: null,
+      workflow: row.fields.Workflow ?? null,
+    }));
+    expect(parsed.some(isWorkObservation)).toBe(!withdrawn);
+    const diagnostics = deriveMeasurementIntervals(parsed, minute(5)).diagnostics.map((d) => d.code);
+    expect(diagnostics.includes("activity-during-suspension")).toBe(!withdrawn);
+  });
+
   it("keeps timing scope and append position but excludes prompts and usage data", () => {
     const parsed = parseMeasurementBlocks(
       [

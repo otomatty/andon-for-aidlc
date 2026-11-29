@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { isReleaseId } from "./release-id.ts";
+import { isReleaseId } from "@andon/shared-types";
 
 /**
  * Which aidlc-workflows harness trees a workspace carries, and the version
@@ -32,8 +32,8 @@ export const HARNESS_LABELS: Record<HarnessId, string> = {
   claude: "Claude Code",
   copilot: "GitHub Copilot",
   codex: "Codex",
-  kiro: "Kiro CLI",
-  "kiro-ide": "Kiro IDE",
+  kiro: "Kiro CLI (V2)",
+  "kiro-ide": "Kiro",
   opencode: "opencode",
 };
 
@@ -180,11 +180,12 @@ export const HARNESS_CONFLICTS = [
   },
   {
     ids: ["kiro", "kiro-ide"],
-    message: "Kiro CLI と Kiro IDE は同じ .kiro/ を使うため、同時に設定できません。",
+    message:
+      "Kiro（Kiro IDE・Kiro CLI v3）と Kiro CLI (V2) は同じ .kiro/ を使うため、同時に設定できません。",
   },
   ...(["kiro", "kiro-ide", "codex", "cursor"] as const).map((id) => ({
     ids: ["copilot", id] as const,
-    message: `GitHub Copilot と ${id} は AGENTS.md の管理ブロックが異なるため、同時に設定できません。`,
+    message: `GitHub Copilot と ${HARNESS_LABELS[id]} は AGENTS.md の管理ブロックが異なるため、同時に設定できません。`,
   })),
 ] as const satisfies readonly HarnessConflict[];
 

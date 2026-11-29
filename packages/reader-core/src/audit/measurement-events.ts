@@ -31,7 +31,9 @@ export const EFFECTIVENESS_FIELDS = new Set([
   "Tokens By Model",
   "Gate Scope",
   "Gate Stages",
+  "Skipped Stages",
   "Target",
+  "Unit Work",
   "Bolt slug",
   "Bolt names",
   "Failed Bolt",
@@ -52,6 +54,24 @@ export interface MeasurementEvent {
   fields: Record<string, string>;
 }
 
+/** A host receipt takes back earlier turns with the same id in this shard. */
+function withdrawnTurnPositions(blocks: readonly string[]): Set<number> {
+  const withdrawn = new Set<number>();
+  if (!blocks.some((block) => block.includes("HOST_TURN") && block.includes("**Message Id**")))
+    return withdrawn;
+  const takenBack = new Set<string>();
+  for (let position = blocks.length - 1; position >= 0; position--) {
+    const block = blocks[position] ?? "";
+    const event = /^(?:- )?\*\*Event\*\*:([^\r\n]*)/m.exec(block)?.[1]?.trim();
+    if (event !== "HOST_TURN" && event !== "HUMAN_TURN") continue;
+    const id = /^(?:- )?\*\*Message Id\*\*:([^\r\n]*)/m.exec(block)?.[1]?.trim();
+    if (id === undefined) continue;
+    if (event === "HOST_TURN") takenBack.add(id);
+    else if (takenBack.has(id)) withdrawn.add(position);
+  }
+  return withdrawn;
+}
+
 export function parseMeasurementBlocks(
   text: string,
   shard: string,
@@ -62,15 +82,15 @@ export function parseMeasurementBlocks(
 } {
   const events: MeasurementEvent[] = [];
   const warnings: string[] = [];
-  for (const [position, block] of text
-    .split(/^---\s*$/m)
-    .filter((part) => part.trim())
-    .entries()) {
+  const blocks = text.split(/^---\s*$/m).filter((part) => part.trim());
+  const withdrawn = withdrawnTurnPositions(blocks);
+  for (const [position, block] of blocks.entries()) {
+    if (withdrawn.has(position)) continue;
     const fields: Record<string, string> = Object.create(null);
     let invalid = false;
     for (const match of block.matchAll(/^\*\*([^*\r\n]+)\*\*:[ \t]*([^\r\n]*)$/gm)) {
       const name = match[1] ?? "";
-      if (!allowedFields.has(name)) continue;
+      if (name === "Message Id" || !allowedFields.has(name)) continue;
       const value = (match[2] ?? "").trim();
       if (Object.hasOwn(fields, name)) {
         if (fields[name] === value) continue;
@@ -114,11 +134,13 @@ export const TIMING_FIELDS = new Set([
   "Run floor",
   "Gate Scope",
   "Gate Stages",
+  "Skipped Stages",
   "Checkpoint",
   "Recovered",
   "Revalidated",
   "Session",
   "Target",
+  "Unit Work",
   "Bolt slug",
   "Bolt names",
   // SWARM_UNIT_CONVERGED names its Unit here, not in `Unit`.

@@ -245,6 +245,34 @@ describe("deriveUnitWalk — per-Unit progress from the Unit receipts", () => {
     expect(grid(walk)).toEqual({ u1: [NS, NS, NS, NS, NS], u2: [OK, NS, NS, NS, NS] });
   });
 
+  it.each([true, false])(
+    "preserves the skipped final step only when the Unit-end gate names it as skipped (%s)",
+    (skipped) => {
+      const model = workflow({
+        stages: stages().filter((row) => ["functional-design", "code-generation"].includes(row.slug)),
+      });
+      const gate = {
+        Stage: "code-generation",
+        Unit: "u1",
+        "Gate Scope": "unit-end",
+        "Gate Stages": "functional-design,code-generation",
+        ...(skipped ? { "Skipped Stages": "code-generation" } : {}),
+      };
+      const rejected = [
+        unit("u1", "functional-design", "UNIT_COMPLETED"),
+        unit("u1", "code-generation", "UNIT_SKIPPED"),
+        ev("GATE_REJECTED", gate),
+      ];
+      expect(grid(deriveUnitWalk(model, ["u1"], rejected)).u1).toEqual([NS, skipped ? SK : NS]);
+      const approved = deriveUnitWalk(
+        model,
+        ["u1"],
+        [...rejected, unit("u1", "functional-design", "UNIT_COMPLETED"), ev("GATE_APPROVED", gate)],
+      );
+      expect(approved.units[0]?.status).toBe(skipped ? OK : IP);
+    },
+  );
+
   it("resets every Unit from a jump's target on, and everything on a new workflow", () => {
     const done = PER_UNIT.map((slug) => unit("u1", slug, "UNIT_COMPLETED"));
     const order = stages();
@@ -258,6 +286,27 @@ describe("deriveUnitWalk — per-Unit progress from the Unit receipts", () => {
       ev("WORKFLOW_STARTED"),
     ]);
     expect(grid(restarted).u1).toEqual([NS, NS, NS, NS, NS]);
+  });
+
+  it("keeps completed and in-progress Unit steps across a kept jump and main re-entry", () => {
+    const model = workflow({ stages: stages() });
+    const throughJump = [
+      ev("STAGE_STARTED", { Stage: "functional-design" }),
+      unit("u1", "functional-design", "UNIT_COMPLETED"),
+      unit("u2", "functional-design", "UNIT_STARTED"),
+      ev("STAGE_JUMPED", { Target: "units-generation", "Unit Work": "kept" }),
+    ];
+    const expected = { u1: [OK, NS, NS, NS, NS], u2: [IP, NS, NS, NS, NS] };
+    expect(grid(deriveUnitWalk(model, ["u1", "u2"], throughJump))).toEqual(expected);
+    expect(
+      grid(
+        deriveUnitWalk(
+          model,
+          ["u1", "u2"],
+          [...throughJump, ev("STAGE_STARTED", { Stage: "functional-design" })],
+        ),
+      ),
+    ).toEqual(expected);
   });
 
   it("keeps a Unit open after its checkpoint is rejected, and closes it on approval", () => {

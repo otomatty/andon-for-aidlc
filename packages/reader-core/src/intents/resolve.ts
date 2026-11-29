@@ -1,7 +1,8 @@
-import { readdir } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { guardPath, readBounded } from "@andon/core-utils";
 import type { IntentList, ReadResult } from "@andon/shared-types";
+import { mainCheckoutOfWorktree } from "../git-worktree.ts";
 import { indexIntentRecords, sortIntentNames } from "./order.ts";
 import { isSpaceName, readActiveSpace } from "./spaces.ts";
 
@@ -20,11 +21,29 @@ const WORKSPACE_DIRNAME = "aidlc";
 const CURSOR_MAX_BYTES = 4096;
 const REGISTRY_MAX_BYTES = 4 * 1024 * 1024;
 
-async function readCursor(file: string): Promise<string | null> {
-  const read = await readBounded(file, CURSOR_MAX_BYTES);
-  if (!read.ok) return null;
-  const first = read.value.split(/\r?\n/)[0]?.trim();
-  return first === undefined || first === "" ? null : first;
+async function readCursor(root: string, space: string): Promise<string | null> {
+  const file = await guardPath(root, `aidlc/spaces/${space}/intents/active-intent`);
+  if (!("ok" in file)) return null;
+  const read = await readBounded(file.value, CURSOR_MAX_BYTES);
+  return read.ok ? read.value : null;
+}
+
+async function inheritedCursor(
+  root: string,
+  space: string,
+  all: readonly string[],
+): Promise<string | null> {
+  const main = mainCheckoutOfWorktree(root);
+  if (main === null) return null;
+  const name = (await readCursor(main, space))?.trim();
+  if (!name || !all.includes(name)) return null;
+  const state = await guardPath(root, `aidlc/spaces/${space}/intents/${name}/aidlc-state.md`);
+  if (!("ok" in state)) return null;
+  try {
+    return (await stat(state.value)).isFile() ? name : null;
+  } catch {
+    return null;
+  }
 }
 
 export function intentsDirOf(rootPath: string, space: string): string {
@@ -88,7 +107,11 @@ export async function resolveIntents(
   // With two or more records, lone-intent cannot elect — allow an explicit
   // override so smoke tests against the live workspace stay deterministic.
   // File cursor wins when present (local session); env fills the gap in CI.
-  const fileCursor = await readCursor(path.join(dir, "active-intent"));
+  const localCursor = await readCursor(rootPath, space);
+  const fileCursor =
+    localCursor === null
+      ? await inheritedCursor(rootPath, space, all)
+      : localCursor.split(/\r?\n/)[0]?.trim() || null;
   const envCursor = process.env.AIDLC_ACTIVE_INTENT?.trim() || null;
   const cursor = fileCursor ?? envCursor;
   const active = electActive(all, cursor);

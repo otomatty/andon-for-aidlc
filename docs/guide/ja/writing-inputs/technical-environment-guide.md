@@ -10,7 +10,7 @@
 
 ビジョン文書は最初の依頼に入れます。技術環境文書は、すべてのステージが読む場所、つまりスペースのチームナレッジに置きます。
 
-1. `aidlc/spaces/<space>/knowledge/aidlc-shared/technical-environment.md` として保存します（ほかのスペースを作っていなければ、スペース名は `default` です）。`aidlc-shared/` の Markdown ファイルは、すべてのステージの文脈に入ります。[ナレッジ](../08-knowledge.md) の章では、このフォルダを `aidlc/knowledge/aidlc-shared/` と呼んでいます。
+1. `aidlc/spaces/<space>/knowledge/aidlc-shared/technical-environment.md` として保存します（ほかのスペースを作っていなければ、スペース名は `default` です）。`aidlc-shared/` の Markdown ファイルは、すべてのステージの文脈に入ります。
 2. すべてを `aidlc-shared/` に置いてください。セキュリティ、テスト、クラウドの標準は、別々のエージェントが主導するステージが読みます（たとえば Code Generation は developer エージェントとして動きます）。エージェント自身のフォルダは、そのエージェントが動いている間しか読まれません。エージェントのフォルダは、一つのエージェントだけが必要とする資料にだけ使ってください。フォルダ名は [社内標準の追加](../08-knowledge.md#社内標準の追加) を見てください。
 3. 決して破ってはいけない少数の規則（禁止するライブラリ、必須のバージョン）は、`aidlc/spaces/<space>/memory/project.md` にも書いてください。チームが手がけるすべてのプロジェクトに当てはまるなら `team.md` に書きます。メモリファイルは、すべてのステージが適用する規則です。[ルールと学習ループ](../09-rules-and-the-learning-loop.md) を参照してください。
 

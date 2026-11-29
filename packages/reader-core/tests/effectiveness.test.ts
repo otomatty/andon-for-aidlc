@@ -37,6 +37,33 @@ const usageFields = {
 };
 
 describe("effectiveness evidence aggregation", () => {
+  it("counts only human turns that were not taken back in their own shard", () => {
+    const workflow = { Workflow: "work.one" };
+    const first = parseMeasurementEvents(
+      [
+        block("WORKFLOW_STARTED", 0, workflow),
+        block("HUMAN_TURN", 2, { ...workflow, "Message Id": "withdrawn" }),
+        block("HOST_TURN", 1, { "Message Id": "withdrawn" }),
+        block("HOST_TURN", 5, { "Message Id": "earlier-host" }),
+        block("HUMAN_TURN", 4, { ...workflow, "Message Id": "earlier-host" }),
+        block("HUMAN_TURN", 6, { ...workflow, "Message Id": "other-shard" }),
+        block("HUMAN_TURN", 7, workflow),
+        block("HOST_TURN", 8),
+      ].join("\n"),
+      "a.md",
+    );
+    const second = parseMeasurementEvents(
+      block("HOST_TURN", 9, { "Message Id": "other-shard" }),
+      "b.md",
+    );
+    expect(first.events.map((event) => event.position)).toEqual([0, 2, 3, 4, 5, 6, 7]);
+    expect(first.events.every((event) => !Object.hasOwn(event.fields, "Message Id"))).toBe(true);
+    expect(
+      deriveEffectiveness(sortMeasurementEvents([...first.events, ...second.events]), BASE + 10_000)
+        .humanTurns,
+    ).toBe(3);
+  });
+
   it("retains only measurement fields, removes standalone runs and accepts historical identical timestamps", () => {
     const text =
       block("STAGE_STARTED", 0, {
@@ -384,6 +411,27 @@ describe("effectiveness evidence aggregation", () => {
       BASE + 10_000,
     );
     expect(row.reviews).toMatchObject({ completed: 0, unmatched: 2 });
+  });
+  it("pairs a Unit review across a kept jump and a rejection that leaves its stage skipped", () => {
+    const order = ["units-generation", "functional-design", "code-generation"];
+    const review = { ...reviewFields, Unit: "a" };
+    const row = deriveEffectiveness(
+      events(
+        block("REVIEW_REQUESTED", 0, review),
+        block("STAGE_JUMPED", 1, { Target: "units-generation", "Unit Work": "kept" }),
+        block("GATE_REJECTED", 2, {
+          Stage: "code-generation",
+          Unit: "a",
+          "Gate Scope": "unit-end",
+          "Gate Stages": "functional-design,code-generation",
+          "Skipped Stages": "code-generation",
+        }),
+        block("REVIEW_COMPLETED", 3, { ...review, Verdict: "READY" }),
+      ),
+      BASE + 10_000,
+      order,
+    );
+    expect(row.reviews).toMatchObject({ completed: 1, firstPassReady: 1, unmatched: 0 });
   });
   it("keeps a first-pass review first across a jump that does not reach its stage", () => {
     const order = ["code-generation", "build-and-test"];
@@ -1164,9 +1212,26 @@ describe("effectiveness reader boundaries", () => {
     vi.stubEnv("AIDLC_MODEL_RATES", overridePath);
     vi.stubEnv("AIDLC_DISABLE_USAGE_TRACKING", "0");
     await mkdir(path.join(root, "aidlc/.aidlc-sessions"), { recursive: true });
+    const floor = [
+      "opus-5-5",
+      "opus-5",
+      "opus-4-8",
+      "opus-4-7",
+      "opus-4-6",
+      "opus-4-5",
+      "sonnet-5-5",
+      "sonnet-5",
+      "sonnet-4-6",
+      "sonnet-4-5",
+      "haiku-5-5",
+      "haiku-4-5",
+      "fable-5-2",
+      "fable-5-1",
+      "fable-5",
+    ];
     const aggregate = {
-      totals: totals(100, 0),
-      byModel: { "custom-free": totals(50, 0), "opus-5": totals(50, 0) },
+      totals: totals(50 * (floor.length + 1), 0),
+      byModel: Object.fromEntries([...floor, "custom-free"].map((model) => [model, totals(50, 0)])),
     };
     await writeFile(
       path.join(root, "aidlc/.aidlc-sessions/usage-ledger.json"),

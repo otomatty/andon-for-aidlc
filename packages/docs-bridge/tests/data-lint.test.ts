@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { readFrom, workflowsTarget } from "../../../scripts/check-workflows-compatibility.ts";
+import { readFrom, workflowsTarget } from "../../../scripts/lib/workflows-pin.ts";
 import { readExcerpt } from "../src/excerpt.ts";
 import { agentMap, bridgeMap } from "../src/resolve.ts";
 import { REPO_ROOT } from "./paths.ts";
@@ -27,10 +27,6 @@ if (!docsAvailable) {
 const stageEntries = Object.entries(bridgeMap.stages);
 
 describe.skipIf(!docsAvailable)("bridge-map data-lint", () => {
-  it("covers all 33 stages of the compiled stage graph", () => {
-    expect(stageEntries).toHaveLength(33);
-  });
-
   it.each(stageEntries)("stage %s resolves to a real section", async (slug, entry) => {
     const result = await readExcerpt(REPO_ROOT, entry.docPath, entry.docAnchor);
     expect(result.warning, `${slug} -> ${entry.docPath}${entry.docAnchor}`).toBeUndefined();

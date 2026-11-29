@@ -22,12 +22,13 @@ import {
   GENERATOR_VERSION,
   hash,
 } from "./doctor-evidence.ts";
-import { parseAidlcVersion } from "./sync-official-docs.ts";
+import { parseAidlcVersion } from "./lib/workflows-pin.ts";
 
 function run(executable: string, args: string[], cwd: string, env?: NodeJS.ProcessEnv) {
   const result = spawnSync(executable, args, {
     cwd,
     env,
+    stdio: ["ignore", "pipe", "pipe"],
     encoding: "utf8",
     timeout: 120_000,
     maxBuffer: 8 * 1024 * 1024,
@@ -111,6 +112,18 @@ export function upstreamFallbackFix(upstream: string): string | undefined {
 
 type UpstreamCheck = { pass: boolean; severity?: string; label: string; fix?: string };
 type Finding = { id: string; severity: string; summary: string; remedy?: string };
+
+export function stageDoctorWorkspace(
+  git: string,
+  project: string,
+  env: NodeJS.ProcessEnv,
+  channel: DoctorCapture["channel"],
+): void {
+  // Native config writes harness setup outside aidlc/ that Doctor expects git to track.
+  const staged = run(git, ["add", channel === "native" ? "-A" : "aidlc"], project, env);
+  if (staged.code) throw new Error(staged.stderr);
+}
+
 /** Mirrors the reviewed human-v1 renderer's grouping, independent of Guide's text parser. */
 export function expectedFromUpstream(
   checks: UpstreamCheck[],
@@ -147,7 +160,8 @@ export function expectedFromUpstream(
         status: "warn",
         originalLabel: `[${f.id}] ${f.summary}`,
         originalFix: f.remedy ?? fallback,
-      })),
+      }))
+      .filter((row) => !checks.some((check) => check.label === row.originalLabel)),
   );
   const order = ["machine", "project", "framework"];
   rows.sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section));
@@ -316,7 +330,7 @@ export async function captureDoctor(options: {
             throw new Error(`native config failed: ${configured.stdout}${configured.stderr}`);
         }
         run(git, ["init", "--quiet"], project, env);
-        run(git, ["add", "aidlc"], project, env);
+        stageDoctorWorkspace(git, project, env, channel);
         const committed = run(
           git,
           [
@@ -405,7 +419,8 @@ export async function captureDoctor(options: {
           throw new Error("JSON and human Doctor executions differ");
         const upstreamReport = JSON.parse(jsonResult.stdout).data;
         if (!Array.isArray(upstreamReport?.checks)) throw new Error("upstream JSON schema changed");
-        // Analysis is read from the official source module: --json omits these findings.
+        // Older releases omit workflow findings from --json. Read the official
+        // source module and use its findings when they are absent from checks.
         const analysisProbe = path.join(work, "analysis.ts");
         writeFileSync(
           analysisProbe,

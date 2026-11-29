@@ -9,11 +9,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseAidlcVersion } from "./lib/workflows-pin.ts";
 import {
   formatManifest,
   jaDrift,
   LOCAL_ONLY_DOC_PATHS,
-  parseAidlcVersion,
   planSync,
   readPinnedManifest,
   runCli,

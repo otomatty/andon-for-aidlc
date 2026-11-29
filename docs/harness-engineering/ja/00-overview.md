@@ -72,13 +72,13 @@ AI-DLC のドキュメントは、話題ではなく「何をしようとして�
 ハーネスエンジニアが作成するソースは `core/` にあります。ステージは `core/aidlc-common/stages/`、エージェントは `core/agents/` に置き、スコープ、ルール、センサー、ナレッジ、ツール、フックもここで管理します。ソース開発用の `dist/<harness>/` ツリー（`dist/claude/.claude/`、`dist/kiro/.kiro/`、`dist/kiro-ide/.kiro/`、`dist/codex/`、`dist/cursor/`、`dist/opencode/`、`dist/copilot/`）は、`core/` とハーネス固有の `harness/<name>/` から生成します。これらは Git の管理対象外のローカル出力であり、コミットや手動編集はしません。
 
 ```bash
-# 1. core/ のソースを編集する（dist/ は決して編集しない）
+# 1. edit the source in core/ (never dist/)
 $EDITOR core/aidlc-common/stages/inception/my-stage.md
 
-# 2. core/ + harness/ から全ハーネスの両配布形式を再生成する
+# 2. regenerate both channels for every harness from core/ + harness/
 bun scripts/package.ts
 
-# 3. 生成結果の再現性を検証する（CI のガード）
+# 3. prove deterministic generation (the CI guard)
 bun scripts/package.ts --check
 ```
 
@@ -113,7 +113,7 @@ bun scripts/package.ts --check
 6. **[センサー](06-sensors.md)** — 決定論的な検査を作成し、ステージへ結び付ける。
 7. **[チームナレッジ](07-team-knowledge.md)** — エージェントにあなたの領域の文脈を与える。
 8. **[Construction とスウォーム](08-construction-and-swarm.md)** — チームの Construction 自律姿勢をルール層で設定し、自律スウォームにおける Unit ごとの Bolt が何を並行実行できるかを `units-generation` で形づくる。
-9. **[新しいハーネスへの移植](09-porting-to-a-new-harness.md)** — `harness/<name>/` ディレクトリ 1 つとマニフェストの 1 行で、`core/` を編集せずに別の CLI ハーネスを追加する: マニフェストの契約、フックアダプター、`emit.ts`。
+9. **[新しいハーネスへの移植](09-porting-to-a-new-harness.md)** — `harness/<name>/` ディレクトリ 1 つとマニフェストの 1 行を用意し、`core/` と `scripts/` の該当するハーネス一覧に名前を追加して、別の CLI ハーネスに対応します。この章ではマニフェストの契約、フックアダプター、`emit.ts` を扱います。
 10. **[プラグインを作成する](10-authoring-a-plugin.md)** — 再利用可能で任意の **AIDLC プラグイン**を `plugins/<name>/` にパッケージする: 新しいステージ／エージェント／スコープ／センサー／doctor 検査 + 既存のコアステージへの加法的なコントリビューションを、ハーネスごとに本物のホストプラグインとして出力する。設計は開発者リファレンスの単一の章（[18 機構](../reference/18-plugin-mechanism.md)）にあります。
 
 ## 次に読む

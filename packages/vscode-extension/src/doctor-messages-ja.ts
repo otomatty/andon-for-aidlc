@@ -1,5 +1,6 @@
 /**
- * Local translations of the core doctor messages shipped with AI-DLC 2.8.x–2.11.3.
+ * Local translations of the core AI-DLC Doctor messages.
+ * Supported versions are derived from the Doctor compatibility registry.
  * Keep templates anchored: captures are paths, commands, names, counts, or explicitly
  * marked original OS/parser details. Unknown explanations stay available verbatim.
  */
@@ -7,6 +8,23 @@ type MessageKind = "label" | "fix";
 type TranslationPattern = readonly [RegExp, string];
 
 const labels: Readonly<Record<string, string>> = {
+  // 2.11.4
+  "A proposed plan change is waiting for the person's answer (approve, edit or reject)":
+    "計画の変更案があなたの回答（承認、編集、却下）を待っています",
+  "Left over from an earlier AI-DLC version and no longer read: aidlc/.aidlc-compose-pending (safe to delete)":
+    "以前の AI-DLC が残した `aidlc/.aidlc-compose-pending` は現在読み込まれません。削除しても安全です",
+  "Kiro terminal: this terminal runs without Kiro's shell integration, so every command shows exit code -1 and output after its first second is cut off (AI-DLC keeps its own replies in a file)":
+    "Kiro のターミナル: シェル統合が動作していないため、すべてのコマンドが終了コード -1 と表示され、最初の 1 秒を過ぎた出力は打ち切られます（AI-DLC 自身の応答はファイルに記録されます）",
+  // 2.11.5
+  "Agent models: in Kiro CLI's model list": "エージェントのモデル: Kiro CLI のモデル一覧にあります",
+  "Agent models: not checked against Kiro CLI's model list (kiro-cli not found)":
+    "エージェントのモデル: `kiro-cli` が見つからないため、Kiro CLI のモデル一覧と照合していません",
+  "Agent models: not checked against Kiro CLI's model list (Kiro did not answer)":
+    "エージェントのモデル: Kiro が応答しなかったため、Kiro CLI のモデル一覧と照合していません",
+  "Agent models: not checked against Kiro CLI's model list (Kiro's model list was not readable)":
+    "エージェントのモデル: Kiro CLI のモデル一覧を読み取れなかったため、照合していません",
+  "Agent models: not checked against Kiro CLI's model list (Kiro listed no models for this account)":
+    "エージェントのモデル: このアカウントのモデルが一覧に表示されなかったため、Kiro CLI のモデル一覧と照合していません",
   "Composed scope durability: no composed scopes": "構成したスコープの永続化: 対象はありません",
   "Composed scope durability: check failed": "構成したスコープの永続化: 検査に失敗しました",
   ".aidlc-engine/plan.json is present but not parseable.":
@@ -212,6 +230,24 @@ const labels: Readonly<Record<string, string>> = {
 };
 
 const fixes: Readonly<Record<string, string>> = {
+  // 2.11.4
+  "answer the proposed plan change in the chat that shows it":
+    "計画の変更案が表示されたチャットで回答してください",
+  "delete aidlc/.aidlc-compose-pending": "`aidlc/.aidlc-compose-pending` を削除してください",
+  "move it out of the synced folder or pause sync for it":
+    "プロジェクトを同期フォルダーの外に移すか、このプロジェクトの同期を一時停止してください",
+  "the last uninstall stopped and its record is gone or unreadable: run `aidlc uninstall` or the installer; either one clears the listed files":
+    "前回のアンインストールが中断し、その記録が見つからないか読み取れません。`aidlc uninstall` またはインストーラーを実行すると、表示されたファイルが削除されます",
+  "keep the listed journal, cleanup script, and fence for inspection; see Troubleshooting":
+    "調査のために、表示されたジャーナル、クリーンアップスクリプト、処理の競合を防ぐためのファイルを保持してください。Troubleshooting を参照してください",
+  "check that Kiro's setting `terminal.integrated.shellIntegration.enabled` is on and that Kiro's terminal is PowerShell with no extra arguments in its profile (Kiro may not start it in other terminals), then restart Kiro":
+    "Kiro の `terminal.integrated.shellIntegration.enabled` がオンで、ターミナルが PowerShell を使い、プロファイルに追加の引数がないことを確認してください（他のターミナルでは Kiro がシェル統合を開始できない場合があります）。その後、Kiro を再起動してください",
+  "in Kiro's PowerShell terminal, run `Get-ExecutionPolicy -List` and `$ExecutionContext.SessionState.LanguageMode`: when MachinePolicy or UserPolicy is set, or the language mode is not FullLanguage, your organization manages it; when Process is set, Kiro took it from where it was started: start Kiro from the Start menu instead; when the policy in effect comes from CurrentUser or LocalMachine and is Restricted or AllSigned, `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` there lets Kiro's script load; then restart Kiro":
+    "Kiro の PowerShell ターミナルで `Get-ExecutionPolicy -List` と `$ExecutionContext.SessionState.LanguageMode` を実行してください。`MachinePolicy` または `UserPolicy` が設定されているか、言語モードが `FullLanguage` 以外なら、組織が管理しています。`Process` が設定されている場合は、Kiro が起動元の設定を引き継いでいるため、スタートメニューから起動してください。有効なポリシーが `CurrentUser` または `LocalMachine` の `Restricted` か `AllSigned` なら、そのターミナルで `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` を実行すると、Kiro のスクリプトを読み込めるようになります。その後、Kiro を再起動してください",
+  "Claude Code cannot read this project's .claude/settings.json because it is not valid JSON, so it runs none of AI-DLC's hooks here. Correct the file, then exit Claude Code and start it again in this folder, and type /aidlc.":
+    "このプロジェクトの `.claude/settings.json` が有効な JSON ではないため、Claude Code が読み込めず、AI-DLC のフックが動作しません。ファイルを修正し、Claude Code を終了してこのフォルダーで起動し直し、`/aidlc` を入力してください。",
+  "This is expected before your first chat message here. If you already sent one in Kiro CLI, quit Kiro and start `kiro-cli --v3` again in this folder (if Kiro asks whether you trust this workspace and you know what is in this folder, choose 'Trust, continue'), then send a message and run doctor again. If you sent it in Kiro IDE, trust this folder there: choose Trust Folder & Continue when Kiro asks whether you trust it, or select Manage on the Restricted Mode banner, then Trust. Then run Developer: Reload Window from the Command Palette (Ctrl+Shift+P, or Cmd+Shift+P on macOS), send a message and run doctor again. If AI-DLC was installed while Kiro IDE was open, quit Kiro IDE fully and reopen it instead: it keeps the PATH it started with, so its hooks cannot find aidlc, and Reload Window does not change that.":
+    "ここで最初のメッセージを送る前は、この表示になります。Kiro CLI ですでに送った場合は、Kiro を終了し、このフォルダーで `kiro-cli --v3` を起動し直してください（このワークスペースを信頼するか尋ねられ、フォルダーの中身を把握している場合は Trust, continue を選びます）。その後、メッセージを送ってから `doctor` をもう一度実行してください。Kiro IDE で送った場合は、そこでこのフォルダーを信頼してください。尋ねられたら Trust Folder & Continue を選ぶか、Restricted Mode のバナーで Manage、Trust の順に選びます。その後、コマンドパレット（Ctrl+Shift+P、macOS では Cmd+Shift+P）から Developer: Reload Window を実行し、メッセージを送ってから `doctor` をもう一度実行してください。Kiro IDE を開いたまま AI-DLC をインストールした場合は、Kiro IDE を完全に終了して開き直してください。起動時の `PATH` を保持するためフックが `aidlc` を見つけられず、Reload Window では `PATH` は変わりません。",
   // 2.11.2
   "nothing to fix in this clone: its hooks record this workflow once you carry on with it here. To check the hooks where it ran, run doctor in that clone":
     "このクローンで直すことはありません。ここで作業を続けると、このクローンのフックが記録を始めます。作業したクローンのフックを確認するには、そのクローンで doctor を実行してください",
@@ -337,6 +373,97 @@ const fixes: Readonly<Record<string, string>> = {
 };
 
 const labelPatterns: readonly TranslationPattern[] = [
+  // 2.11.4
+  [
+    /^Native command trust: host hooks and permission entries select the installed `aidlc` command; your Claude Code settings also allow every Bash command without asking \(`Bash` in \.claude\/settings\.json\)$/,
+    "ネイティブコマンドの信頼設定: フックと実行許可はインストール済みの `aidlc` コマンドを参照しています。Claude Code の設定（`.claude/settings.json` の `Bash`）は、すべての Bash コマンドを確認なしで許可しています",
+  ],
+  [
+    /^Registered repo "([^"]+)" has no folder in the workspace: Reverse Engineering would analyse the whole workspace under its name$/,
+    "登録済みリポジトリ `$1` のフォルダーがワークスペースにありません。リバースエンジニアリングは、この名前でワークスペース全体を分析します",
+  ],
+  [
+    /^This project is in (?:a|an) (Dropbox|OneDrive|Google Drive|Box|iCloud Drive) folder; sync can change files AI-DLC checks$/,
+    "このプロジェクトは $1 の同期フォルダーにあります。同期によって AI-DLC が検査するファイルが変わる可能性があります",
+  ],
+  [
+    /^State Version: (\d+) \(AI-DLC brings this record up to (\d+) at its next step\)$/,
+    "状態ファイルのバージョン: $1（AI-DLC が次のステップでこの記録を $2 に更新します）",
+  ],
+  [
+    /^State Version: (\d+) \(brought up from (\d+) on ([^;]+); the record as it was is (.+)\)$/,
+    "状態ファイルのバージョン: $1（$3 に $2 から更新しました。更新前の記録は `$4` にあります）",
+  ],
+  [
+    /^Plugin command: (.+)'s command '([^']+)' is not added: AI-DLC's own \2 command has that name\.$/,
+    "プラグインコマンド: $1 の `$2` は、AI-DLC 自身のコマンドと同じ名前のため追加されていません。",
+  ],
+  [
+    /^Plugin command: (.+)'s command '([^']+)' is not added: the \2 plan has that name\.$/,
+    "プラグインコマンド: $1 の `$2` は、計画と同じ名前のため追加されていません。",
+  ],
+  [
+    /^Plugin command: (.+)'s command '([^']+)' is not added: the (.+) plugin's command has that name\.$/,
+    "プラグインコマンド: $1 の `$2` は、プラグイン $3 のコマンドと同じ名前のため追加されていません。",
+  ],
+  [
+    /^Windows uninstall recovery: (\d+) pending, (\d+) failed, and (\d+) invalid continuation\(s\); (.+)$/,
+    "Windows のアンインストール復旧: 保留 $1 件、失敗 $2 件、無効な後処理 $3 件。詳細（原文）: $4",
+  ],
+  // 2.11.5
+  [
+    /^Workspace \.gitignore: no managed block yet \(advisory - run `([^`]+)` once you declare repos\)$/,
+    "ワークスペースの `.gitignore`: 管理ブロックがまだありません（参考。リポジトリを宣言したら `$1` を実行してください）",
+  ],
+  [
+    /^Workspace \.gitignore: managed block missing \(advisory - run `([^`]+)` to generate it\)$/,
+    "ワークスペースの `.gitignore`: 管理ブロックがありません（参考。`$1` で生成してください）",
+  ],
+  [
+    /^Workspace \.gitignore: managed block stale vs repos\.json \(advisory - run `([^`]+)` to regenerate it\)$/,
+    "ワークスペースの `.gitignore`: 管理ブロックが `repos.json` より古くなっています（参考。`$1` で生成し直してください）",
+  ],
+  [
+    /^Workspace \.gitignore: managed block matches repos\.json \((\d+) repo dir\(s\)\)$/,
+    "ワークスペースの `.gitignore`: 管理ブロックは `repos.json` と一致しています（リポジトリフォルダー $1 件）",
+  ],
+  [
+    /^Workspace repos: repos\.json ⇄ on-disk siblings in sync \((\d+) repo\(s\)\)$/,
+    "ワークスペースのリポジトリ: `repos.json` の宣言とディスク上のリポジトリが一致しています（$1 件）",
+  ],
+  [
+    /^Agent ([\w.:/-]+)'s model a model id AI-DLC does not print is not in Kiro CLI's model list; Kiro runs an agent whose model it does not offer on your chat's model$/,
+    "エージェント `$1` のモデル（AI-DLC は ID を表示しません）は Kiro CLI のモデル一覧にありません。Kiro は、提供していないモデルが指定されたエージェントを、チャットで使用中のモデルで実行します",
+  ],
+  [
+    /^Agent ([\w.:/-]+)'s model ([\w.:/-]+) is not in Kiro CLI's model list; Kiro runs an agent whose model it does not offer on your chat's model$/,
+    "エージェント `$1` のモデル `$2` は Kiro CLI のモデル一覧にありません。Kiro は、提供していないモデルが指定されたエージェントを、チャットで使用中のモデルで実行します",
+  ],
+  [
+    /^git does not track AI-DLC's setup for (Claude Code|Cursor|Codex CLI|GitHub Copilot|opencode|Kiro CLI|Kiro) in this project yet: (.+)\. Commit them so teammates who use \1 get the same setup\.$/,
+    "このプロジェクトの $1 用 AI-DLC 設定は、まだ git で追跡されていません（`$2`）。$1 を使うチームメンバーにも同じ設定が届くよう、これらをコミットしてください。",
+  ],
+  [
+    /^Workspace records: (\d+) uncommitted change\(s\) under aidlc\/ \(advisory - the shared records travel by git; commit & push so teammates get them\)$/,
+    "ワークスペースの記録: `aidlc/` 以下に未コミットの変更が $1 件あります（参考。共有の記録は git で届きます。チームに届くようコミットしてプッシュしてください）",
+  ],
+  [
+    /^Workspace records: (\d+) uncommitted change\(s\) under aidlc\/ \(advisory - the shared records travel by git; commit & push so teammates get them: (`git add aidlc\/`), (`git commit`), (`git push`)\)$/,
+    "ワークスペースの記録: `aidlc/` 以下に未コミットの変更が $1 件あります（参考。共有の記録は git で届きます。チームに届くよう $2、$3、$4 の順に実行してください）",
+  ],
+  // Through 2.11.3
+  [
+    /^Compose marker present \(aidlc\/\.aidlc-compose-pending, (\d+)h old, fresh\)$/,
+    "構成計画の承認マーカーがあります（`aidlc/.aidlc-compose-pending`、作成から $1 時間、有効）",
+  ],
+  [
+    /^Compose marker present \(aidlc\/\.aidlc-compose-pending, (\d+)h old, stale\)$/,
+    "構成計画の承認マーカーが古くなっています（`aidlc/.aidlc-compose-pending`、作成から $1 時間）",
+  ],
+  [
+    /^Compose marker present \(aidlc\/\.aidlc-compose-pending, under 1h old, fresh\)$/,
+    "構成計画の承認マーカーがあります（`aidlc/.aidlc-compose-pending`、作成から 1 時間未満、有効）",
+  ],
   // 2.11.2
   [
     /^(aidlc-[\w-]+\.ts) is not in this install's runtime: `([^`]+)` exits 1 without running it$/,
@@ -1012,6 +1139,138 @@ const labelPatterns: readonly TranslationPattern[] = [
 ];
 
 const fixPatterns: readonly TranslationPattern[] = [
+  // 2.11.4
+  [
+    /^in Kiro CLI, change "enabled": false to true in (\S+), then quit Kiro and start `kiro-cli --v3` again in this folder; in Kiro IDE, turn ([\w.-]+) back on under Agent Hooks$/,
+    'Kiro CLI では `$1` の `"enabled": false` を `true` に変更し、Kiro を終了してこのフォルダーで `kiro-cli --v3` を起動し直してください。Kiro IDE では Agent Hooks で `$2` をオンに戻してください',
+  ],
+  [
+    /^in Kiro CLI, change "enabled": false to true in their (.+\/hooks\/) files, then quit Kiro and start `kiro-cli --v3` again in this folder; in Kiro IDE, turn them back on under Agent Hooks$/,
+    'Kiro CLI では `$1` の該当ファイルで `"enabled": false` を `true` に変更し、Kiro を終了してこのフォルダーで `kiro-cli --v3` を起動し直してください。Kiro IDE では Agent Hooks で該当するフックをオンに戻してください',
+  ],
+  [
+    /^resolve the reported problem, then run `(& '.+' uninstall(?: --purge)?)` to retry \(or reinstall if that command (?:no longer runs|is gone)\); a cleanup that stopped before removing files is planned again from what is on disk$/,
+    "表示された問題を解決し、`$1` で再試行してください（コマンドが使えない場合は再インストールしてください）。ファイルを削除する前にクリーンアップが中断した場合は、ディスク上の状態に基づいて計画を作り直します",
+  ],
+  [
+    /^installed plugin missing from your host's list; if you composed it from its folder, it keeps working and needs nothing; otherwise reinstall it in your host, or run `([^`]+ engine plugin sync --prune-missing)` to remove it and everything it added to this project$/,
+    "インストール済みのプラグインが実行環境の一覧にありません。プラグインのフォルダーから構成した場合は、そのまま使えるため対処は不要です。それ以外の場合は、実行環境で再インストールするか、`$1` を実行してプラグインと、このプロジェクトに追加したすべての項目を削除してください",
+  ],
+  [
+    /^installed plugin missing; reinstall it in your host, or run `([^`]+ engine plugin sync --prune-missing)` to remove what it added$/,
+    "インストール済みのプラグインが見つかりません。実行環境で再インストールするか、`$1` を実行して追加された項目を削除してください",
+  ],
+  [/^run `([^`]+ config)`$/, "`$1` を実行してください"],
+  [
+    /^to keep your version, move (.+) somewhere else, then run `([^`]+ config)`$/,
+    "自分の版を残すには、`$1` を別の場所に移してから `$2` を実行してください",
+  ],
+  [
+    /^to keep your versions, move those files somewhere else, then run `([^`]+ config)`$/,
+    "自分の版を残すには、それらのファイルを別の場所に移してから `$1` を実行してください",
+  ],
+  [
+    /^to take the shipped versions? over (?:it|them), run `([^`]+ config --force)`$/,
+    "同梱版で上書きするには、`$1` を実行してください",
+  ],
+  [
+    /^to keep your version, move AGENTS\.md somewhere else, then run `([^`]+ config)` to recreate it$/,
+    "自分の版を残すには、`AGENTS.md` を別の場所に移してから `$1` を実行し、作り直してください",
+  ],
+  [
+    /^if you want Codex to read it too, copy the AI-DLC:agents block from AGENTS\.md into AGENTS\.override\.md, keeping your own text$/,
+    "Codex にも読ませるには、自分の記述を残したまま、`AGENTS.md` の `AI-DLC:agents` ブロックを `AGENTS.override.md` にコピーしてください。",
+  ],
+  [
+    /^if you want Codex to read it too, run `([^`]+ config)` to write AI-DLC's block to AGENTS\.md, then copy it into AGENTS\.override\.md, keeping your own text$/,
+    "Codex にも読ませるには、`$1` で `AGENTS.md` に AI-DLC のブロックを書き込み、自分の記述を残したまま、そのブロックを `AGENTS.override.md` にコピーしてください。",
+  ],
+  [
+    /^if you want Codex to read the current one, replace the AI-DLC block and any unmatched or duplicate AI-DLC:agents markers in AGENTS\.override\.md with the block from AGENTS\.md, keeping your own text$/,
+    "Codex に最新のブロックを読ませるには、自分の記述を残したまま、`AGENTS.override.md` の AI-DLC ブロックと、対になっていない、または重複した `AI-DLC:agents` マーカーを `AGENTS.md` のブロックで置き換えてください。",
+  ],
+  [
+    /^if you want Codex to read the current one, run `([^`]+ config)` to write AI-DLC's block to AGENTS\.md, then replace the AI-DLC block and any unmatched or duplicate AI-DLC:agents markers in AGENTS\.override\.md with it, keeping your own text$/,
+    "Codex に最新のブロックを読ませるには、`$1` で `AGENTS.md` に AI-DLC のブロックを書き込んでください。自分の記述を残したまま、`AGENTS.override.md` の AI-DLC ブロックと、対になっていない、または重複した `AI-DLC:agents` マーカーを、そのブロックで置き換えてください。",
+  ],
+  [
+    /^This is expected before your first Kiro CLI chat in this folder\. If you already started one, type \/agent and pick aidlc; if aidlc is not in that list, type \/upgrade-agent and choose the workspace agents, then quit Kiro and start `kiro-cli --v3` again in this folder; or, to switch this project to Kiro, quit Kiro, run `([^`]+ config --harness kiro)` in a terminal in this folder and, once it has finished, start `kiro-cli --v3`; or quit Kiro and start it again in this folder with: kiro-cli --v2 --agent aidlc \(Kiro CLI 2\.21\.4 or later; for an older one, see the AI-DLC Kiro CLI guide\)\. Then run doctor again\.$/,
+    "このフォルダーで最初の Kiro CLI チャットを始める前は、この表示になります。すでに始めている場合は `/agent` で `aidlc` を選んでください。一覧にない場合は、`/upgrade-agent` でワークスペースのエージェントを選び、Kiro を終了してこのフォルダーで `kiro-cli --v3` を起動し直してください。プロジェクトを Kiro に切り替える場合は、Kiro を終了し、このフォルダーのターミナルで `$1` を実行してから `kiro-cli --v3` を起動してください。Kiro を終了し、このフォルダーで `kiro-cli --v2 --agent aidlc` を実行して起動し直すこともできます（Kiro CLI 2.21.4 以降。旧版の場合は AI-DLC の Kiro CLI ガイドを参照してください）。その後、`doctor` をもう一度実行してください。",
+  ],
+  [
+    /^\.claude\/settings\.json is missing from this project, so Claude Code runs none of AI-DLC's hooks here\. In a terminal in this folder, run `([^`]+ config --harness claude(?: --from <the runtime\/claude root you copied from>)?)` to put back AI-DLC's hooks \(your own hooks are kept\), then exit Claude Code and start it again in this folder, and type \/aidlc\.$/,
+    "このプロジェクトに `.claude/settings.json` がないため、Claude Code で AI-DLC のフックが動作しません。このフォルダーのターミナルで `$1` を実行して AI-DLC のフックを復元してください（独自のフックは保持されます）。その後、Claude Code を終了してこのフォルダーで起動し直し、`/aidlc` を入力してください。",
+  ],
+  [
+    /^\.claude\/settings\.json in this project does not register AI-DLC's hooks, so Claude Code runs none of them here\. In a terminal in this folder, run `([^`]+ config --harness claude(?: --from <the runtime\/claude root you copied from>)?)` to put back AI-DLC's hooks \(your own hooks are kept\), then exit Claude Code and start it again in this folder, and type \/aidlc\.$/,
+    "このプロジェクトの `.claude/settings.json` に AI-DLC のフックが登録されていないため、Claude Code で動作しません。このフォルダーのターミナルで `$1` を実行して AI-DLC のフックを復元してください（独自のフックは保持されます）。その後、Claude Code を終了してこのフォルダーで起動し直し、`/aidlc` を入力してください。",
+  ],
+  [
+    /^run (`[^`]+ config --force`) to restore (\.kiro\/agents\/aidlc\.json) from the installed runtime \(Kiro CLI(?: \(V2\))?\) or run (`[^`]+ config --force`) to restore (\.kiro\/agents\/aidlc-aidlc\.md) from the installed runtime \(Kiro IDE and Kiro CLI v3\)$/,
+    "Kiro CLI (V2) では $1 で `$2` を、Kiro IDE と Kiro CLI v3 では $3 で `$4` を、インストール済みのランタイムから復元してください",
+  ],
+  [
+    /^restore (\.kiro\/agents\/aidlc\.json) from git, or re-copy (`dist\/kiro\/\.kiro\/agents\/aidlc\.json`) from the aidlc-workflows checkout \(Kiro CLI(?: \(V2\))?\) or restore (\.kiro\/agents\/aidlc-aidlc\.md) from git, or re-copy (`dist\/kiro-ide\/\.kiro\/agents\/aidlc-aidlc\.md`) from the aidlc-workflows checkout \(Kiro IDE and Kiro CLI v3\)$/,
+    "Kiro CLI (V2) では `$1` を git から復元するか、aidlc-workflows のチェックアウトから $2 をコピーし直してください。Kiro IDE と Kiro CLI v3 では `$3` を git から復元するか、aidlc-workflows のチェックアウトから $4 をコピーし直してください",
+  ],
+  [
+    /^restore or clone "([^"]+)" into the workspace folder; if this work no longer covers it, `([^`]+ engine intent remove-repo [^`]+)`$/,
+    "`$1` をワークスペースフォルダーに復元するかクローンしてください。この作業の対象から外れた場合は `$2` を実行してください",
+  ],
+  [
+    /^do what the row says for each file, then run `([^`]+ knowledge sync)`$/,
+    "各ファイルについて表示された手順を行ったあと、`$1` を実行してください",
+  ],
+  // 2.11.5
+  [
+    /^if no background subagent is actually running, delete (.+) yourself\. Stale or malformed entries never authorize the Stop hook, but the ledger should not linger\.$/,
+    "バックグラウンドのサブエージェントが動作していなければ、`$1` を手動で削除してください。古い記録や不正な記録が Stop フックを許可することはありませんが、台帳は残さないでください。",
+  ],
+  [
+    /^Inspect unrecognised names and unknown intent ownership\. Recognised state files have no owning Bolt Refs entry or WORKTREE_DISCARDED row\. Recover via '([^']+ engine worktree discard --slug <slug> --intent <record> --space <space>)' \(idempotent\)\.$/,
+    "認識できない名前や、所属する作業が不明な項目を確認してください。認識済みの状態ファイルには、対応する `Bolt Refs` または `WORKTREE_DISCARDED` の記録がありません。`$1` で復旧してください。再実行しても安全です。",
+  ],
+  [
+    /^run `([^`]+ config models(?: --harness kiro)? --agent \S+ --model <id>)` with a model from `kiro-cli chat --list-models`; `([^`]+ config models(?: --harness kiro)? --show)` shows where its model is set$/,
+    "`kiro-cli chat --list-models` の一覧からモデルを選び、`$1` を実行してください。`$2` でモデルの設定箇所を確認できます",
+  ],
+  // 2.11.5 copy-channel invocations
+  [
+    /^Run ((?:aidlc|bun \S+\/tools\/aidlc\.ts) config flags) again to reapply the recorded default scope\.$/,
+    "`$1` をもう一度実行し、記録された既定のスコープを適用し直してください。",
+  ],
+  [
+    /^Restore \.claude\/settings\.json, then rerun ((?:aidlc|bun \S+\/tools\/aidlc\.ts) config flags)\.$/,
+    "`.claude/settings.json` を復元してから、`$1` を再実行してください。",
+  ],
+  [
+    /^Install the plugin or rerun ((?:aidlc|bun \S+\/tools\/aidlc\.ts) config project) with the installed plugin set\.$/,
+    "プラグインをインストールするか、インストール済みのプラグインの構成で `$1` を再実行してください。",
+  ],
+  [
+    /^Repair \.mcp\.json, then rerun ((?:aidlc|bun \S+\/tools\/aidlc\.ts) config project)\.$/,
+    "`.mcp.json` を修正してから、`$1` を再実行してください。",
+  ],
+  [
+    /^Run ((?:aidlc|bun \S+\/tools\/aidlc\.ts) config project --mcp defaults) to reapply consented entries\.$/,
+    "`$1` を実行し、同意済みの項目を適用し直してください。",
+  ],
+  [
+    /^Run ((?:aidlc|bun \S+\/tools\/aidlc\.ts) config project --mcp none) to remove framework-owned MCP entries\.$/,
+    "`$1` を実行し、フレームワークが管理する MCP 項目を削除してください。",
+  ],
+  [
+    /^Run ((?:aidlc|bun \S+\/tools\/aidlc\.ts) config providers) again to reapply the recorded answer to (.+)\.$/,
+    "`$1` をもう一度実行し、記録された回答を `$2` に適用し直してください。",
+  ],
+  [
+    /^Restore the selected harness configuration files, then rerun ((?:aidlc|bun \S+\/tools\/aidlc\.ts) config providers)\.$/,
+    "選択した実行環境の設定ファイルを復元し、`$1` を再実行してください。",
+  ],
+  [
+    /^run ((?:aidlc|bun \S+\/tools\/aidlc\.ts) system workspace-sync), which adds "settings": \{ "chat\.agent\.maxRequests": 200 \} to (.+), or add it yourself; below 100, VS Code stops a long stage to ask "Continue to iterate\?" and the chat waits until someone answers$/,
+    '`$1` を実行して `$2` に `"settings": { "chat.agent.maxRequests": 200 }` を追加するか、手動で追加してください。100 未満では、長いステージの途中で VS Code が "Continue to iterate?" と尋ね、誰かが回答するまでチャットが待機します',
+  ],
   // 2.11.2
   [
     /^`([^`]+ engine hook)` runs only the hooks the installed runtime ships; register a project hook in \.claude\/settings\.json with a command that runs its own file$/,
@@ -1371,6 +1630,11 @@ const requestFolderHeld: readonly TranslationPattern[] = [
   [/^(\d+) taken out of git, not committed yet$/, "git から外したが未コミットのもの $1 件"],
 ];
 const requestFolderSteps: Readonly<Record<string, string>> = {
+  // 2.11.4
+  "add the line `aidlc/.aidlc-forwarding-latch` to the project folder's .gitignore, and check no later rule of yours un-ignores it":
+    "プロジェクトフォルダーの `.gitignore` に `aidlc/.aidlc-forwarding-latch` の行を追加し、それより後の独自のルールで無視が解除されていないことを確認してください",
+  "in the project folder, take it out of git, keeping the file: `git rm --cached -f -- aidlc/.aidlc-forwarding-latch`":
+    "プロジェクトフォルダーで `git rm --cached -f -- aidlc/.aidlc-forwarding-latch` を実行し、ファイルを残したまま git の追跡対象から外してください",
   "add the line `aidlc/.aidlc-request-text/` to the project folder's .gitignore, and check no later rule of yours un-ignores it":
     "プロジェクトフォルダーの .gitignore に `aidlc/.aidlc-request-text/` の行を追加し、それより後の独自のルールで無視が解除されていないことを確認してください",
   "in the project folder, take the tracked ones out of git, keeping the files: `git rm --cached -r -f -- aidlc/.aidlc-request-text/`":
@@ -1440,46 +1704,344 @@ function translateStaleUpdate(value: string): string | null {
   return `更新確認: 使用中の ${newer[1]} は、前回確認した ${newer[2]} の最新 ${newer[3]}（${age}）より新しいバージョンです。${newer[5]} に戻すには aidlc update --channel ${newer[5]} を${keep}実行します。`;
 }
 
+// 2.11.4: the override can be reported alone or appended to the instruction-file checks.
+function translateInstructionOverride(value: string): string | null {
+  if (!value.startsWith("Instruction file: ")) return null;
+  const override =
+    /^(?:(.+); )?Codex reads AGENTS\.override\.md(?: instead of AGENTS\.md|, (which has no AI-DLC block|whose AI-DLC block is not the current one|whose AI-DLC:agents markers are unmatched or duplicated); AI-DLC keeps its block in AGENTS\.md)$/.exec(
+      value.slice("Instruction file: ".length),
+    );
+  if (!override) return null;
+  const issues = override[1];
+  const issueParts = issues?.split(/; (?=block or file missing \()/) ?? [];
+  const base = issueParts.map((part) => translateOne(`Instruction file: ${part}`, "label"));
+  if (base.some((part) => part === null)) return null;
+  const summary = base.map((part) => part?.replace(/^指示ファイル: /, "")).join("。");
+  const reasons: Readonly<Record<string, string>> = {
+    "which has no AI-DLC block": "AI-DLC のブロックがありません",
+    "whose AI-DLC block is not the current one": "AI-DLC のブロックが最新ではありません",
+    "whose AI-DLC:agents markers are unmatched or duplicated":
+      "`AI-DLC:agents` マーカーに対応する開始・終了マーカーがないか、マーカーが重複しています",
+  };
+  const detail = override[2]
+    ? `Codex が読む \`AGENTS.override.md\` には、${reasons[override[2]]}。AI-DLC のブロックは \`AGENTS.md\` に保持されています`
+    : "Codex は `AGENTS.md` の代わりに `AGENTS.override.md` を読みます";
+  return `指示ファイル: ${summary ? `${summary}。` : ""}${detail}`;
+}
+
+// 2.11.5: a drift row can report either or both differences.
+function translateWorkspaceRepoDrift(value: string): string | null {
+  const row = /^Workspace repos: (\d+) manifest\/disk drift \(advisory - (.+)\)$/.exec(value);
+  if (!row?.[2]) return null;
+  const parts = row[2].split(/; (?=on disk but not in repos\.json \[)/);
+  const translated: string[] = [];
+  for (const part of parts) {
+    const notCloned = /^declared but not cloned \[(.+)\] - run `([^`]+)`$/.exec(part);
+    const notDeclared =
+      /^on disk but not in repos\.json \[(.+)\] - add them to repos\.json so the declared set matches what the runtime discovers \(they already work at runtime; this only keeps clone\/sync accurate\)$/.exec(
+        part,
+      );
+    if (notCloned) {
+      translated.push(
+        `宣言済みですがクローンされていません（${notCloned[1]}）。\`${notCloned[2]}\` を実行してください`,
+      );
+    } else if (notDeclared) {
+      translated.push(
+        `ディスク上にありますが \`repos.json\` にありません（${notDeclared[1]}）。ランタイムが検出するリポジトリと宣言をそろえるため、\`repos.json\` に追加してください（実行時にはすでに使えます。この手順でクローンと同期が正確になります）`,
+      );
+    } else {
+      return null;
+    }
+  }
+  return `ワークスペースのリポジトリ: 宣言とディスクの間に ${row[1]} 件の不一致があります（参考）。${translated.join("。")}`;
+}
+
+// 2.11.4: names are JSON strings and may themselves contain punctuation.
+const quotedDocument = String.raw`"(?:[^"\\]|\\.)*"`;
+const documentNames = String.raw`(${quotedDocument}(?:, ${quotedDocument})*(?: and (?:${quotedDocument}|\d+ more))?)`;
+const unreadDocumentSentences: readonly TranslationPattern[] = [
+  [
+    new RegExp(String.raw`^${documentNames} (?:is|are) not in the knowledge base yet\.`),
+    "$1 はナレッジベースにまだ登録されていません。",
+  ],
+  [
+    new RegExp(String.raw`^${documentNames} changed since (?:it was|they were) added\.`),
+    "$1 は登録後に変更されました。",
+  ],
+  [
+    new RegExp(
+      String.raw`^The knowledge base has no reader for ${documentNames}: save (?:it|each) as \.md, \.txt or \.csv beside (?:it|the original)\.`,
+    ),
+    "$1 を読み込む機能がナレッジベースにありません。各原本と同じ場所に `.md`、`.txt`、`.csv` のいずれかで保存してください。",
+  ],
+  [
+    new RegExp(
+      String.raw`^${documentNames} (?:was|were) added before AI-DLC could read Word, Excel and HTML files\.`,
+    ),
+    "$1 は AI-DLC が Word、Excel、HTML ファイルに対応する前に登録されました。",
+  ],
+  [
+    new RegExp(
+      String.raw`^${documentNames} (?:was|were) added before AI-DLC could read a PDF without pdftotext\.`,
+    ),
+    "$1 は AI-DLC が `pdftotext` なしで PDF を読めるようになる前に登録されました。",
+  ],
+  [
+    new RegExp(
+      String.raw`^The program set up to read ${documentNames} is not installed on this computer: install it, or save (?:the file|each) as \.md beside (?:it|the original)\.`,
+    ),
+    "$1 の読み取り用プログラムがこのコンピューターにありません。プログラムをインストールするか、各原本と同じ場所に `.md` として保存してください。",
+  ],
+  [
+    new RegExp(
+      String.raw`^${documentNames} could not be read: save (?:it|each) again, or as \.md beside (?:it|the original)\.`,
+    ),
+    "$1 を読み取れませんでした。保存し直すか、各原本と同じ場所に `.md` として保存してください。",
+  ],
+  [
+    new RegExp(
+      String.raw`^${documentNames} (?:has|have) no text to read, as with a scanned page: save a text version as \.md beside (?:it|each)\.`,
+    ),
+    "$1 には、スキャンしたページと同じように読み取れるテキストがありません。各原本と同じ場所にテキスト版を `.md` として保存してください。",
+  ],
+];
+
+function translateUnreadDocuments(value: string): string | null {
+  const row = /^Documents AI-DLC's knowledge base cannot read yet in (.+?\/): (.+)$/.exec(value);
+  if (!row?.[2]) return null;
+  let remaining = row[2];
+  const translated: string[] = [];
+  while (remaining) {
+    const rule = unreadDocumentSentences.find(([pattern]) => pattern.test(remaining));
+    if (!rule) return null;
+    const match = rule[0].exec(remaining);
+    if (!match?.[1]) return null;
+    const names = match[1].match(new RegExp(quotedDocument, "g")) ?? [];
+    const more = /" and (\d+) more$/.exec(match[1])?.[1];
+    translated.push(
+      rule[1].replace("$1", () => names.join("、") + (more ? ` ほか ${more} 件` : "")),
+    );
+    remaining = remaining.slice(match[0].length).trimStart();
+  }
+  return `AI-DLC のナレッジベースが \`${row[1]}\` でまだ読み取れない文書があります。${translated.join("")}`;
+}
+
+// 2.11.4: the upgrade instructions depend on how AI-DLC was installed.
+const stateUpgradeSteps: readonly TranslationPattern[] = [
+  [
+    /^, and this computer has (\S+)\. To carry on: `aidlc update`, then `([^`]+ --yes)` in this project\.$/,
+    "このコンピューターには $1 が入っています。作業を続けるには `aidlc update` を実行し、このプロジェクトで `$2` を実行してください。",
+  ],
+  [
+    /^, and this computer has (\S+) from Homebrew\. To carry on: brew upgrade aidlc, then `([^`]+ --yes)` in this project\.$/,
+    "このコンピューターには Homebrew で導入した $1 が入っています。作業を続けるには `brew upgrade aidlc` を実行し、このプロジェクトで `$2` を実行してください。",
+  ],
+  [
+    /^, and this computer has (\S+) from Nix\. To carry on: upgrade aidlc through Nix, then `([^`]+ --yes)` in this project\.$/,
+    "このコンピューターには Nix で導入した $1 が入っています。作業を続けるには Nix で `aidlc` を更新し、このプロジェクトで `$2` を実行してください。",
+  ],
+  [
+    /^, and this project is pinned to AI-DLC (\S+) in \.aidlc-version\. To carry on, pin it to the release your teammate uses with `([^`]+ config --pin <that version> --yes)`; the pin changes for everyone on the project\.$/,
+    "このプロジェクトは `.aidlc-version` で AI-DLC $1 に固定されています。作業を続けるには、`$2` を実行してチームメンバーが使うリリースに固定してください。固定バージョンはプロジェクトの全員に対して変わります。",
+  ],
+  [
+    /^, and this project has AI-DLC (\S+), copied in by hand\. To carry on, get the copy runtime of .+ \(aidlc-copy-runtime-<version>\.tar\.gz and its \.sha256, from the releases on (.+)\) into one folder, then run `([^`]+ --from <that file>)` in this project\.$/,
+    "このプロジェクトには AI-DLC $1 が手動でコピーされています。作業を続けるには、$2 のリリースから必要な版の `aidlc-copy-runtime-<version>.tar.gz` と対応する `.sha256` を同じフォルダーに取得し、このプロジェクトで `$3` を実行してください。",
+  ],
+];
+
+function translateStateUpgrade(value: string): string | null {
+  const lead = /^This plan was set up with (?:AI-DLC (\S+) or newer|a newer AI-DLC)(,.+)$/.exec(
+    value,
+  );
+  const steps = lead?.[2];
+  if (!steps) return null;
+  const step = stateUpgradeSteps.find(([pattern]) => pattern.test(steps));
+  if (!step) return null;
+  const release = lead?.[1] ? `AI-DLC ${lead[1]} 以降` : "より新しい AI-DLC";
+  return `この計画は ${release} で作成されました。${steps.replace(step[0], step[1])}`;
+}
+
+// 2.11.5: orphan worktree totals may describe both sorts of directory.
+function translateOrphanWorktreeFix(value: string): string | null {
+  const fix =
+    /^(.+)\. Inspect the owning intent, then remove via '([^']+ engine worktree discard --slug <slug> --intent <record> --space <space>)'\.$/.exec(
+      value,
+    );
+  if (!fix?.[1] || !fix[2]) return null;
+  const parts: string[] = [];
+  for (const part of fix[1].split("; ")) {
+    const unmatched = /^(\d+) unmatched \(no audit trail\): (.+)$/.exec(part);
+    const cleanup = /^(\d+) cleanup-orphans? \(merge\/discard landed, dir persists\): (.+)$/.exec(
+      part,
+    );
+    if (unmatched) {
+      parts.push(`対応する監査記録がない作業ツリー ${unmatched[1]} 件（${unmatched[2]}）`);
+    } else if (cleanup) {
+      parts.push(
+        `マージまたは破棄が済んだあともフォルダーが残っている作業ツリー ${cleanup[1]} 件（${cleanup[2]}）`,
+      );
+    } else {
+      return null;
+    }
+  }
+  return `${parts.join("、")}。所属する作業を確認し、\`${fix[2]}\` で削除してください。`;
+}
+
+// 2.11.4: the rules check adds these items to the composed-plugin remedy.
+const pluginCompositionGaps: readonly TranslationPattern[] = [
+  [/^([\w.-]+): rules missing from (.+)$/, "$1: `$2` にルールがありません"],
+  [
+    /^([\w.-]+): rules in (.+) differ from the plugin's$/,
+    "$1: `$2` のルールがプラグインのルールと異なります",
+  ],
+  [
+    /^([\w.-]+): rules in (.+) cannot be read \((.+): unpaired plugin fragment for \1\)$/,
+    "$1: `$3` のプラグイン断片の開始・終了マーカーが対になっておらず、`$2` のルールを読み取れません",
+  ],
+  [
+    /^([\w.-]+): rules in (.+) cannot be read \((.+)\)$/,
+    "$1: `$2` のルールを読み取れません（詳細は原文: $3）",
+  ],
+  [/^([\w.-]+): stage ([\w.-]+)$/, "$1: ステージ `$2` がありません"],
+  [
+    /^([\w.-]+): contribution sidecar (.+) target (\S+) has no installed stage source; restore a compatible engine or plugin version before syncing$/,
+    "$1: 追加定義ファイル `$2` の適用先 `$3` に対応するステージのソースがありません。互換性のあるエンジンまたはプラグインの版を復元してから同期してください",
+  ],
+  [
+    /^([\w.-]+): contribution sidecar (.+) has no stage records; refresh the stock engine and remove the invalid sidecar before syncing$/,
+    "$1: 追加定義ファイル `$2` にステージの記録がありません。標準エンジンを更新し、この無効なファイルを削除してから同期してください",
+  ],
+  [
+    /^([\w.-]+): contribution sidecar (.+) target (\S+) is invalid \((.+)\); refresh the stock engine and remove the invalid sidecar before syncing$/,
+    "$1: 追加定義ファイル `$2` の適用先 `$3` が無効です（詳細は原文: $4）。標準エンジンを更新し、この無効なファイルを削除してから同期してください",
+  ],
+  [
+    /^([\w.-]+): contribution sidecar (.+) is unreadable or invalid \((.+)\); refresh the stock engine and remove the invalid sidecar before syncing$/,
+    "$1: 追加定義ファイル `$2` を読み取れないか、内容が無効です（詳細は原文: $3）。標準エンジンを更新し、この無効なファイルを削除してから同期してください",
+  ],
+  [
+    /^([\w.-]+): stage (\S+) \((.+)\) missing ((?:[\w.-]+=\[[^\]]*\])(?:; [\w.-]+=\[[^\]]*\])*)$/,
+    "$1: ステージ `$2`（`$3`）に不足している項目があります（`$4`）",
+  ],
+  [
+    /^([\w.-]+): agent (\S+) \((.+)\) missing ((?:[\w.-]+=\[[^\]]*\])(?:; [\w.-]+=\[[^\]]*\])*)$/,
+    "$1: エージェント `$2`（`$3`）に不足している項目があります（`$4`）",
+  ],
+];
+
+function translatePluginCompositionGaps(value: string): string | null {
+  const fix =
+    /^(.+) - correct any sidecar or target issue named above, then re-run (.+)\. Hook-carrying hosts retry sync on the next session start\.$/.exec(
+      value,
+    );
+  if (!fix?.[1] || !fix[2]) return null;
+  const parts: string[] = [];
+  for (const part of fix[1].split(/; (?=[\w.-]+: )/)) {
+    const rule = pluginCompositionGaps.find(([pattern]) => pattern.test(part));
+    if (rule) {
+      parts.push(part.replace(rule[0], rule[1]));
+    } else {
+      const missing = /^([\w.-]+): agent (\S+) file (.+) is missing; (.+)$/.exec(part);
+      const repair = missing?.[4] && translateOne(missing[4], "fix");
+      if (!missing || !repair) return null;
+      parts.push(
+        `${missing[1]}: エージェント \`${missing[2]}\` のファイル \`${missing[3]}\` がありません。${repair}`,
+      );
+    }
+  }
+  const commands = /^(`[^`]+`) \(or (`[^`]+`) with the plugin root environment set\)$/.exec(fix[2]);
+  if (!commands && !/^`[^`]+`(?:, `[^`]+`)*$/.test(fix[2])) return null;
+  const sync = commands
+    ? `${commands[1]} を再実行するか、プラグインルートを示す環境変数を設定して ${commands[2]} を実行してください`
+    : `${fix[2]} を再実行してください`;
+  return `${parts.join("。")}。上に挙がった補助ファイルや適用先の問題を修正し、${sync}。フックがある実行環境では、次のセッション開始時に同期を再試行します。`;
+}
+
 function translateOne(value: string, kind: MessageKind): string | null {
+  if (kind === "label") {
+    const override = translateInstructionOverride(value);
+    if (override !== null) return override;
+  }
   const exact = (kind === "label" ? labels : fixes)[value];
   if (typeof exact === "string") return exact;
   for (const [pattern, translated] of kind === "label" ? labelPatterns : fixPatterns) {
     if (pattern.test(value)) return value.replace(pattern, translated);
   }
+  if (kind === "fix") {
+    const translated =
+      translateStateUpgrade(value) ??
+      translateOrphanWorktreeFix(value) ??
+      translatePluginCompositionGaps(value);
+    if (translated !== null) return translated;
+  }
   if (kind === "fix" && value.includes(", then ")) {
     const steps = value.split(", then ").map((step) => requestFolderSteps[step]);
     if (steps.every((step) => step !== undefined)) return steps.join("。その後、");
   }
+  // 2.11.4
+  if (kind === "fix" && Object.hasOwn(requestFolderSteps, value))
+    return requestFolderSteps[value] ?? null;
+  const blocker = /\b(request folder and forwarding latch|forwarding latch)\b/.exec(value)?.[0];
+  if (blocker) {
+    const name =
+      blocker === "forwarding latch" ? "依頼の転送記録" : "依頼フォルダーと依頼の転送記録";
+    if (
+      kind === "fix" &&
+      value === `do the ${blocker} steps below first; then this row names the commit`
+    ) {
+      return `先に下の${name}の手順を行ってください。その後、この行にコミットの方法が表示されます`;
+    }
+    const records =
+      /^Workspace records: (\d+) uncommitted change\(s\) under aidlc\/ \(advisory - the shared records travel by git; commit & push them so teammates get them once the (?:request folder and )?forwarding latch steps below are done\)$/.exec(
+        value,
+      );
+    if (kind === "label" && records) {
+      return `ワークスペースの記録: \`aidlc/\` 以下に未コミットの変更が ${records[1]} 件あります（参考。共有の記録は git で届きます。下の${name}の手順を終えたら、チームに届くようコミットしてプッシュしてください）`;
+    }
+  }
   if (kind === "label") {
+    const workspace = translateWorkspaceRepoDrift(value);
+    if (workspace !== null) return workspace;
+    const documents = translateUnreadDocuments(value);
+    if (documents !== null) return documents;
     const note = translateOpenCodeNote(value);
     if (note !== null) return note;
     const update = translateStaleUpdate(value);
     if (update !== null) return update;
-    const hook = /^AI-DLC hook ([\w.-]+) is switched off in Kiro's Agent Hooks: (.+)$/.exec(value);
-    if (hook?.[2] && Object.hasOwn(kiroHookEffects, hook[2]))
-      return `AI-DLC のフック ${hook[1]} が Kiro の Agent Hooks でオフになっています: ${kiroHookEffects[hook[2]]}`;
-    const hooks = /^AI-DLC hooks switched off in Kiro's Agent Hooks: (.+)$/.exec(value);
-    if (hooks?.[1]) {
+    const hook = /^AI-DLC hook ([\w.-]+) is switched off( in Kiro's Agent Hooks)?: (.+)$/.exec(
+      value,
+    );
+    if (hook?.[3] && Object.hasOwn(kiroHookEffects, hook[3])) {
+      const location = hook[2] ? "Kiro の Agent Hooks で" : "";
+      return `AI-DLC のフック ${hook[1]} が ${location}オフになっています: ${kiroHookEffects[hook[3]]}`;
+    }
+    const hooks = /^AI-DLC hooks switched off( in Kiro's Agent Hooks)?: (.+)$/.exec(value);
+    if (hooks?.[2]) {
       const parts: string[] = [];
-      for (const part of hooks[1].split("; ")) {
+      for (const part of hooks[2].split("; ")) {
         const m = /^([\w.-]+) \((.+)\)$/.exec(part);
         if (!m?.[2] || !Object.hasOwn(kiroHookEffects, m[2])) return null;
         parts.push(`${m[1]}（${kiroHookEffects[m[2]]}）`);
       }
-      return `Kiro の Agent Hooks でオフになっている AI-DLC のフック: ${parts.join("、")}`;
+      const location = hooks[1] ? "Kiro の Agent Hooks で" : "";
+      return `${location}オフになっている AI-DLC のフック: ${parts.join("、")}`;
     }
     const request =
-      /^Request folder: files in aidlc\/\.aidlc-request-text\/ hold your own requests \((.+)\)$/.exec(
+      /^(Request folder: files in aidlc\/\.aidlc-request-text\/ hold your own requests|Forwarding latch: aidlc\/\.aidlc-forwarding-latch holds the words of a request of yours) \((.+)\)$/.exec(
         value,
       );
-    if (request?.[1]) {
+    if (request?.[1] && request[2]) {
       const parts: string[] = [];
-      for (const part of request[1].split(", ")) {
+      for (const part of request[2].split(/, (?=\d+ )/)) {
         const known = requestFolderHeld.find(([pattern]) => pattern.test(part));
         if (!known) return null;
         parts.push(part.replace(known[0], known[1]));
       }
-      return `依頼フォルダー: aidlc/.aidlc-request-text/ のファイルにはあなた自身の依頼が入っています（${parts.join("、")}）`;
+      const description = request[1].startsWith("Request folder:")
+        ? "依頼フォルダー: aidlc/.aidlc-request-text/ のファイルにはあなた自身の依頼が入っています"
+        : "依頼の転送記録: `aidlc/.aidlc-forwarding-latch` にあなたの依頼の文面が入っています";
+      return `${description}（${parts.join("、")}）`;
     }
     // A paused plugin is the person's own choice and rides on the plugin row (2.11.1).
     const paused = [...value.matchAll(/; ([\w.-]+) paused: needs ([\w.@^~<>=-]+), which is off/g)];
@@ -1539,6 +2101,14 @@ export function translateDoctorText(value: string, kind: MessageKind): string | 
   }
   const direct = translateOne(value, kind);
   if (direct !== null) return direct;
+  // Multiple missing plugins repeat a remedy that itself contains semicolons.
+  if (kind === "fix" && value.startsWith("installed plugin missing")) {
+    const remedies = value.split(/; (?=installed plugin missing(?: from your host's list)?; )/);
+    const translated = remedies.map((remedy) => translateOne(remedy, kind));
+    if (remedies.length > 1 && translated.every((remedy) => remedy !== null)) {
+      return translated.join("。");
+    }
+  }
   // The CLI joins independently authored remedies with semicolons and may wrap
   // them onto several lines. Only translate the whole value if every part is known.
   if (kind === "fix" && /\r?\n|; /.test(value)) {

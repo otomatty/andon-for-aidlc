@@ -31,7 +31,7 @@ AI-DLC は、すべてのタスクを同じライフサイクルに押し込め�
 | **Proof of concept** | 最小限の実装経路で実現可能性を確かめる | 5 / 30 | Minimal | Minimal | `/aidlc poc` |
 | **Bugfix** | 既知の不具合に対する的を絞った修正とリグレッションテスト | 6 / 30 | Minimal | Minimal | `/aidlc bugfix` |
 | **Refactor** | プロダクトの挙動を変えずに既存コードを改善する | 7 / 30 | Minimal | Minimal | `/aidlc refactor` |
-| **Infrastructure** | 環境、IaC、デプロイ基盤、コスト関連の作業 | 10 / 30 | Standard | Standard | `/aidlc infra` |
+| **Infrastructure** | 環境、IaC、デプロイ基盤、コスト関連の作業 | 12 / 30 | Standard | Standard | `/aidlc infra` |
 | **Security patch** | CVE 対応や範囲を絞った脆弱性対応 | 7 / 30 | Minimal | Minimal | `/aidlc security-patch` |
 | **Workshop** | ファシリテーター主導のトレーニングや共同デリバリーのセッション | 23 / 30 | Standard | Minimal | `/aidlc workshop` |
 
@@ -63,9 +63,9 @@ Express はアイデア創出、設計パス、作業単位への分解、デリ
 駆動のテストを使います。リバースエンジニアリングとデプロイのステージは条件付きの
 ままです。
 
-Express はセンサー、学び、サマリー確認も off にします。インテントごとに [`/aidlc --sensors on|off`](12-cli-commands.md#aidlc-sensors-learnings-summary-confirmation-ceremony-controls)、
-[`/aidlc --learnings on|off`](12-cli-commands.md#aidlc-sensors-learnings-summary-confirmation-ceremony-controls)、
-[`/aidlc --summary-confirmation on|off`](12-cli-commands.md#aidlc-sensors-learnings-summary-confirmation-ceremony-controls) で上書きできます。
+Express はセンサー、学び、サマリー確認も off にします。インテントごとに [`/aidlc --sensors on|off`](12-cli-commands.md#aidlc---sensors--learnings--summary-confirmation手続きの切り替え)、
+[`/aidlc --learnings on|off`](12-cli-commands.md#aidlc---sensors--learnings--summary-confirmation手続きの切り替え)、
+[`/aidlc --summary-confirmation on|off`](12-cli-commands.md#aidlc---sensors--learnings--summary-confirmation手続きの切り替え) で上書きできます。
 
 Express の [Guard Policy](13-customization.md#guard-policy) の既定値は off です。指示外の作業に対して plan
 approval、review freeze、state transition、reviewer read scope のガードは道を譲り、そのたびに
@@ -141,9 +141,9 @@ Refactor は 7 ステージを Minimal の深度で使います。既存コー�
 **Infrastructure を選ぶとき:** 成果物が環境、IaC の変更、デプロイ基盤、プラット
 フォーム機能、コスト最適化である場合です。
 
-Infrastructure は 10 ステージを Standard の深度で使います。利用者向けプロダクトの
+Infrastructure は 12 ステージを Standard の深度で使います。利用者向けプロダクトの
 手続きを取り除き、要件、非機能要件、インフラ設計、CI/CD、デプロイ、オブザーバビリティ
-に集中します。
+に集中します。Code Generation では Plan Approval を経て IaC を書きます。次に Build and Test で `terraform validate` や `cdk synth` などの検査を行い、Environment Provisioning で適用します。
 
 ## `security-patch`
 
@@ -208,7 +208,7 @@ stage-major の順序と swarm 実行を明示的に選びます。ガイド付�
 保ったまま 1 回の **Approve Plans** の提示にまとめられます。人間が認可して記録した検証コマンドを
 すべての Unit／バッチのチェックポイントで再利用し、変更するには新しい人間のレシートが必要です。
 失敗した場合は引き続き停止します。新しいチェックポイント／実行のフィールドがない既存の
-ワークフローは、記録済みの反復と従来の動作を維持します。[Construction のコマンド](12-cli-commands.md#construction-order-and-execution)
+ワークフローは、記録済みの反復と従来の動作を維持します。[Construction のコマンド](12-cli-commands.md#constructionの順序と実行方式)
 を参照してください。
 
 ## 関連する制御

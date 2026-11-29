@@ -12,11 +12,12 @@ import { stageJumpReaches } from "./stage-jump.ts";
 function resetReaches(
   event: string,
   target: string | undefined,
+  unitWork: string | undefined,
   stages: readonly string[] | null,
   order: readonly string[] | null,
 ): boolean {
   if (event === "WORKFLOW_STARTED" || !stages || stages.length === 0) return true;
-  return stages.some((stage) => stageJumpReaches(target, stage, order));
+  return stages.some((stage) => stageJumpReaches(target, stage, order, unitWork));
 }
 
 export interface MeasurementInterval {
@@ -257,7 +258,7 @@ export function deriveMeasurementIntervals(
 
     if (e.event === "WORKFLOW_STARTED" || e.event === "STAGE_JUMPED") {
       const reached = (opened: OpenInterval) =>
-        resetReaches(e.event, e.fields?.Target, opened.stages, stageOrder);
+        resetReaches(e.event, e.fields?.Target, e.fields?.["Unit Work"], opened.stages, stageOrder);
       invalidate(gates, reached, at, index, "unresolved-wait-at-reset");
       invalidate(units, reached, at, index, "unresolved-suspension-at-reset");
       // A park is record-wide, so every jump reaches it.
@@ -398,7 +399,8 @@ export function deriveLegacyApprovalIntervals(
     if (e.event === "WORKFLOW_STARTED" || e.event === "STAGE_JUMPED") {
       for (const [waitKey, opened] of waits) {
         const stages = csv(legacyStage(opened) ?? opened.fields["Gate Stages"]);
-        if (!resetReaches(e.event, e.fields.Target, stages, stageOrder)) continue;
+        if (!resetReaches(e.event, e.fields.Target, e.fields["Unit Work"], stages, stageOrder))
+          continue;
         waits.delete(waitKey);
         excludedIntervals++;
       }

@@ -109,7 +109,7 @@ graph LR
 - *「推奨ブランチ戦略はトランクベース開発である」* -- すべてのプロジェクトで同じ内容（フレームワークの見解）であり、継続的に読み込まれます（デリバリープランニングで読まれます）。置き場所は `aidlc/spaces/<active-space>/memory/org.md` です。
 - *「一般的な 5 つのブランチ戦略とそのトレードオフ」* -- すべてのプロジェクトで同じ内容（フレームワークリファレンス）であり、継続的に読み込まれます（分岐戦略を発見するときにパイプラインデプロイ担当エージェントが読みます）。置き場所は `.claude/knowledge/aidlc-pipeline-deploy-agent/branching-strategies.md` です。
 - *「この実行の要求分析」* -- プロジェクト固有で、ワークフロー単位です（各実行が新しい分析を生みます）。置き場所は `<record>/inception/requirements-analysis/` です。
-- *「コンストラクション途中にpayments Unitをホストするワークツリーの状態」* -- プロジェクト固有で、ワークフロー単位です（スウォームモードのボルトごとに再生成されます）。置き場所はそのワークツリー側の記録ディレクトリのコピー、`.aidlc/worktrees/bolt-7c31e9a0_payments/<record>/aidlc-state.md` です。[Bolt の識別子](https://github.com/awslabs/aidlc-workflows/blob/6a378b53c0a4fe0641ed7d8de8dfff94264d5b6a/core/knowledge/aidlc-shared/worktree-info-schema.md#bolt-identity) は、Unit の claim と同じインテント UUID の接尾辞を使います。
+- *「コンストラクション途中にpayments Unitをホストするワークツリーの状態」* -- プロジェクト固有で、ワークフロー単位です（スウォームモードのボルトごとに再生成されます）。置き場所はそのワークツリー側の記録ディレクトリのコピー、`.aidlc/worktrees/bolt-7c31e9a0_payments/<record>/aidlc-state.md` です。[Bolt の識別子](https://github.com/awslabs/aidlc-workflows/blob/30d674ed196c7051222130ce344bf513c82eff2b/core/knowledge/aidlc-shared/worktree-info-schema.md#bolt-identity) は、Unit の claim と同じインテント UUID の接尾辞を使います。
 
 ### ハーネス設定（上段）の下位分類
 
@@ -259,7 +259,7 @@ sequenceDiagram
 ```
 core/                  # hand-authored, harness-neutral (tools, aidlc-common,
                        #   agents, rules, scopes, sensors, knowledge, hooks,
-                       #   3 session skills); prose uses the {{HARNESS_DIR}} token
+                       #   5 skills); prose uses the {{HARNESS_DIR}} token
 harness/<name>/        # per-CLI surface: manifest.ts + orchestrator skill +
                        #   harness files (+ emit.ts for codex)
 scripts/package.ts     # the build: copy core (token→.claude/.kiro/.codex) +
@@ -369,7 +369,7 @@ Markdown の振る舞いは、ツールを実行する Bun に従います。ネ
 
 オフラインでは検証できないプロバイダー操作は、小さな保留操作一覧として保存します。config と doctor は操作 ID から説明文を生成し、レコードには ID と pending/done だけを保持します。
 
-信頼設定の診断は既存のホスト設定を読みます。Codex はユーザー設定内のプロジェクト固有シード一式、Kiro IDE はインストール済みの trusted command、Copilot は Copilot CLI の `trustedFolders`、各ハーネスは必要な兄弟ディレクトリを確認します。config trust は信頼シードや許可ルールの生成処理を呼ばず、Copilot CLI の `config.json` にも決して書き込みません。本人を CLI 自身の信頼の確認へ案内します。Kiro IDE では、Kiro の Workflows スイッチ（`kiroAgent.workflows.enabled`、ユーザー設定のみ）も読みます。これはチャットからサブエージェントツールを取り上げるものです。`core/tools/aidlc-kiro-ide-workflows.ts` は、本人の回答（`--kiro-workflows`、setup、`config --yes`、またはセッション開始時のマシンごとに 1 回のチャットでの問い合わせ）に応じてその 1 つの JSONC キーを変更し、その回答をインストールルートの `kiro-ide-workflows` マーカーに保持します。JSONC として読めない設定ファイルは、off ではなく不明として報告され（trust、setup、doctor）、セッション開始はエラーごとに 1 回チャットに伝え、ファイルのパスとフィンガープリントを `kiro-ide-settings-error-told` マーカーに保持します。Kiro CLI 自身の Workflows スイッチ（`chat.enableWorkflows`）も、空のフォルダーで `kiro-cli settings` を通じて（`aidlc-kiro-session.ts` が所有する転送経路）読み、本人の回答（`--kiro-cli-workflows`、setup、`config --yes`、または Kiro CLI のチャットのセッション開始時の問い合わせ）に応じて同じ方法で設定し、その回答を別の `kiro-cli-workflows` マーカーに保持します。Windows では Kiro の既定のターミナルプロファイル（`terminal.integrated.defaultProfile.windows`）も読みます。コマンドプロンプトでは、エージェントの AI-DLC コマンドが本人の言葉を分割してしまい、すべてのコマンドが終了コード -1 を報告するため、`core/tools/aidlc-kiro-ide-terminal.ts` が同じ種類の回答（`--kiro-terminal powershell`）に応じてそれを PowerShell に設定し、`kiro-ide-terminal` マーカーに保持します。そのターミナル（TERM_PROGRAM=kiro で、チャットのフックが記録したシェル）では、各ツールのエントリが `AI-DLC reply:` のポインター行の背後で子プロセスとしてツールを実行し、返答を `aidlc/.aidlc-sessions/replies/` の下に保持します。また、cmd.exe が引数に残した一重引用符の組を結合し直します。エンジンは返答を fd 1 へ直接書き込み、Kiro はコマンドを送ってから 1 秒後にターミナルを読むためです。
+信頼設定の診断は既存のホスト設定を読みます。Codex はユーザー設定内のプロジェクト固有シード一式、Kiro IDE はインストール済みの trusted command、Copilot は Copilot CLI の `trustedFolders`、各ハーネスは必要な兄弟ディレクトリを確認します。config trust は信頼シードや許可ルールの生成処理を呼ばず、Copilot CLI の `config.json` にも決して書き込みません。本人を CLI 自身の信頼の確認へ案内します。Kiro IDE では、Kiro の Workflows スイッチ（`kiroAgent.workflows.enabled`、ユーザー設定のみ）も読みます。これはチャットからサブエージェントツールを取り上げるものです。`core/tools/aidlc-kiro-ide-workflows.ts` は、本人の回答（`--kiro-workflows`、setup、`config --yes`、またはセッション開始時のマシンごとに 1 回のチャットでの問い合わせ）に応じてその 1 つの JSONC キーを変更し、その回答をインストールルートの `kiro-ide-workflows` マーカーに保持します。JSONC として読めない設定ファイルは、off ではなく不明として報告され（trust、setup、doctor）、セッション開始はエラーごとに 1 回チャットに伝え、ファイルのパスとフィンガープリントを `kiro-ide-settings-error-told` マーカーに保持します。Kiro CLI 自身の Workflows スイッチ（`chat.enableWorkflows`）も、空のフォルダーで `kiro-cli settings` を通じて（`aidlc-kiro-session.ts` が所有する転送経路）読み、本人の回答（`--kiro-cli-workflows`、setup、`config --yes`、または Kiro CLI のチャットのセッション開始時の問い合わせ）に応じて同じ方法で設定し、その回答を別の `kiro-cli-workflows` マーカーに保持します。Windows では Kiro の既定のターミナルプロファイル（`terminal.integrated.defaultProfile.windows`）も読みます。コマンドプロンプトでは、エージェントの AI-DLC コマンドが本人の言葉を分割してしまい、すべてのコマンドが終了コード -1 を報告するため、`core/tools/aidlc-kiro-ide-terminal.ts` が同じ種類の回答（`--kiro-terminal powershell`）に応じてそれを PowerShell に設定し、`kiro-ide-terminal` マーカーに保持します。そのターミナル（TERM_PROGRAM=kiro で、チャットのフックが記録したシェル）では、各ツールのエントリが `AI-DLC reply:` のポインター行の背後で子プロセスとしてツールを実行し、返答を `aidlc/.aidlc-sessions/replies/` の下に保持します。結果がポインター行で止まるか、その後で途切れた場合、エージェントはそのファイルを読んで続行します。また、cmd.exe が引数に残した一重引用符の組を結合し直します。エンジンは返答を fd 1 へ直接書き込み、Kiro はコマンドを送ってから 1 秒後にターミナルを読むためです。シェル統合スクリプトが実行されていない Kiro ターミナル（`VSCODE_NONCE` がまだ設定されている）でも、コマンドの入出力がともにそのターミナルなら、同じ返答ファイルを作成します。フック、パイプ、子プロセスの出力を読み取るツールは、この条件を満たしません。そのターミナルで doctor を実行すると警告が出ます。チャットのフックはターミナルの外で実行されるため、この状態を検出できません。
 
 dry-run 以外の config トランザクションが成功すると、インストール済み内容に対して軽量な適用後診断を行います。ランタイム診断は非対話 PATH 上で実際のフックが必要とするバイナリだけを解決し、ハーネス CLI のバージョン検査は省きます。信頼設定はホスト設定を読み、プロバイダーは記録済みの保留操作だけを読みます。通常出力と quiet 出力には必要な機能別の後続操作を表示し、JSON には構造化した `outstandingActions` 配列を返します。トランザクションは成功しているため、終了コードは 0 です。
 
@@ -417,7 +417,7 @@ MCP への同意は同じトランザクション中と後続の通常更新で�
 
 `scripts/build-binaries.ts` は配布ツリーを再生成し、`dist-release/claude/.claude/tools/aidlc.ts` からディスパッチャーをコンパイルします。各対象バイナリの隣に全ネイティブランタイムを配置してスモーク検証し、`build-results-<target>.json` を書きます。ホストで実行できる成果物は、ネイティブ実行と最終配置に対する検証一式を通った場合だけ `VERIFIED` になります。クロスビルド成果物は `inspection-only` の証拠を伴う `UNVERIFIED` として明示します。
 
-`scripts/package-release.ts` はローカルの配布ツリーを再生成し、2 回のビルドで決定性を検証します。ビルド結果のレコードを検証し、リリースモードでは 7 対象すべてが揃っていることも確認します。各 `dist-release/<harness>/` と Bun 用 `aidlc-copy-runtime-X.Y.Z.tar.gz` をアーカイブ化し、フラットな `version.json`、`checksums.txt`、両インストーラー、バイナリを出力します。一時公開ジョブは候補を再検証し、署名せずアップロードします。Unix と Windows のライフサイクルジョブは、そのチェックサムを検証してテストします。`update-from-previous` ジョブは、Linux、macOS、Windows で、直前の安定版リリースをそれ自身のインストーラーでインストールし、本人の作業がゲートで待っている状態ですべてのハーネスのプロジェクトを準備し、候補へ `aidlc update` を実行して、各プロジェクトのフック、`aidlc config --yes` による更新、doctor がまだ動くこと、そして本人が何も聞き直されずにそのゲートから作業を再開できることを確認します。そのコピー側の経路は、直前のリリースのコピー形式ランタイムからコピーされたプロジェクトに対して同じことを行い、それらは自身の `config --from` で更新します。これに失敗すると安定版リリースは公開されず、プレビュー版は注記に警告を付けて公開されます。`publish` は同じ候補を取得・再検証して証明を付け、書き出した `aidlc-release.intoto.jsonl` バンドルを追加し、全ファイル一覧を検証して、1 つの `attested-release` ワークフロー成果物をアップロードします。`release` はタグとチェックサムを再確認し、このリポジトリの `GITHUB_TOKEN` で GitHub Release を作り、公開済みの全ファイルを検証します。バンドルは独立した信頼経路なので、`version.json` と `checksums.txt` には含めません。このパイプラインでは、将来予定の npm チャネルは実装していません。[サプライチェーンセキュリティ](19-supply-chain-security.md) を参照してください。
+`scripts/package-release.ts` はローカルの配布ツリーを再生成し、2 回のビルドで決定性を検証します。ビルド結果のレコードを検証し、リリースモードでは 7 対象すべてが揃っていることも確認します。各 `dist/<harness>/` を Bun 用の別配布アーカイブ `aidlc-copy-runtime-X.Y.Z.tar.gz` に、各 `dist-release/<harness>/` をマニフェスト記載のネイティブアーカイブ `aidlc-runtime-X.Y.Z.tar.gz` にまとめ、フラットな `version.json`、`checksums.txt`、両インストーラー、バイナリを出力します。一時公開ジョブは候補を再検証し、署名せずアップロードします。Unix と Windows のライフサイクルジョブは、そのチェックサムを検証してテストします。`update-from-previous` ジョブは、Linux、macOS、Windows で、直前の安定版リリースをそれ自身のインストーラーでインストールし、本人の作業がゲートで待っている状態ですべてのハーネスのプロジェクトを準備し、候補へ `aidlc update` を実行して、各プロジェクトのフック、`aidlc config --yes` による更新、doctor がまだ動くこと、そして本人が何も聞き直されずにそのゲートから作業を再開できることを確認します。そのコピー側の経路は、直前のリリースのコピー形式ランタイムからコピーされたプロジェクトに対して同じことを行い、それらは自身の `config --from` で更新します。これに失敗すると安定版リリースは公開されず、プレビュー版は注記に警告を付けて公開されます。`publish` は同じ候補を取得・再検証して証明を付け、書き出した `aidlc-release.intoto.jsonl` バンドルを追加し、全ファイル一覧を検証して、1 つの `attested-release` ワークフロー成果物をアップロードします。`release` はタグとチェックサムを再確認し、このリポジトリの `GITHUB_TOKEN` で GitHub Release を作り、公開済みの全ファイルを検証します。バンドルは独立した信頼経路なので、`version.json` と `checksums.txt` には含めません。このパイプラインでは、将来予定の npm チャネルは実装していません。[サプライチェーンセキュリティ](19-supply-chain-security.md) を参照してください。
 
 ## ディレクトリ構造
 
@@ -586,12 +586,14 @@ aidlc/                                    # neutral, harness-independent, commit
                 +-- <phase>/<stage>/*.md    # artifacts + the per-stage memory.md diary
 ```
 
-**解決。** ワークフローのアイデンティティは、ライブラリ内の単一のチョークポイントで、
-`in-process sessionId > AIDLC_SESSION_OVERRIDE > the chat the host
-names in the agent's shell (CODEX_THREAD_ID; CLAUDE_CODE_SESSION_ID while its
-CLAUDE_PID process is alive; KIRO_SESSION_ID) > PID ancestry > none` という優先順位で
-解決されます。フックペイロードのアイデンティティはインプロセスの選択肢を使い、これが
-正式な情報源です。
+**解決。** ライブラリは 1 か所でワークフローのアイデンティティを解決します。優先順位は、
+プロセス内の `sessionId`、`AIDLC_SESSION_OVERRIDE`、エージェントのシェルでホストが指定する
+チャット、PID の祖先の順で、どれにも該当しない場合は識別情報なしになります。ホストによる指定は
+`CODEX_THREAD_ID`、`CLAUDE_CODE_SESSION_ID`、`KIRO_SESSION_ID` です。`CLAUDE_CODE_SESSION_ID`
+は `CLAUDE_PID` のプロセスが生存している場合に使います。Claude Code の Linux サンドボックスが
+`SANDBOX_RUNTIME=1` を付けたコマンドでは、プロセスが見つからなくても、そのチャットの
+`sessions/<pid>.json` があれば使います。フックペイロードはプロセス内の `sessionId` として
+渡され、解決時に最優先されます。
 ホストまたはフックペイロードがチャットを名指しするときは、プロセスの祖先はまったく辿りません。
 その答えが結果を変えることはあり得ないためです。
 そこで得られたどの ID も、バインディングを読む前に `resolveChat` を通ります。ヘルパーの ID は、
@@ -616,7 +618,7 @@ CLAUDE_PID process is alive; KIRO_SESSION_ID) > PID ancestry > none` という�
   実在の記録を指す場合）`> lone-intent > null` です。`null` のインテントは
   「まだ記録が存在しない」を意味し、オーケストレーターが最初のインテントを自動作成する合図になります。
 
-**参加。** 解決は記録を名指ししますが、この会話がその記録へ書き込んだり、その記録に止められたりしてよいかどうかは決めません。それを決めるのは `workflowParticipation()` で、マシンローカルな証拠だけから判断します。証拠は、`source` が選択を記録しているバインディング（`create`、`migration`、`switch`、`space-switch-cursor`、`cursor`、`cursor-followed`、`stamp`）、またはその記録を名指しする `active-intent` カーソルです。さらに、保存された source として信頼するのではなく呼び出しのたびに確認し直すものとして、検証済みの委譲されたワークツリー、このワークツリー自身のメタデータ（作成元リポジトリの git common dir と照合します）、そのインテントについてこのマシンで claim した Unit があります。コマンドの出力でしか見えない作成は、記録の gitignore 対象のエンジンディレクトリに intent create の 1 回限りのレシートがあれば `create` として数えます。再開時、バインディングのないセッションは自身の UUID の刻印に従い、その記録を `stamp` として結び付けます。刻印されるのは参加したセッションだけです。選択なしに結び付けるライター（`observed-create`、`space-switch-lone`）は刻印を消すからです。コミット済みの記録が 1 つだけあることや、カーソルが別の記録を名指ししている source なしのバインディングは証拠になりません。そのため、AI-DLC のワークツリーメタデータを持たない素の `git worktree` は、インテントを明示的に選びます。フックは呼び出しごとに一度分類し、ペイロードのセッションを固定するので、その書き込みも同じ選択を使います。選択されたワークフローの外にある会話は、そこへ何も書き込まず、そのゲートにも止められません。一方、ランタイムの完全性、ライフサイクルコマンドの直接の拒否、claim したチェックアウトの書き込み範囲は引き続き適用されます。エンジンはそのような会話を、アクティブなインテントがないものとして扱います（`next` はどのインテントで作業するかを尋ね、`continue`、`report`、`park` は、エージェント向けの手順を示して拒否します。作業を一覧し、依頼が対象とするものを選び、同じコマンドをもう一度実行する、という手順です）。SessionStart（またはその最初のコマンド）がカーソルの名指しした作業に載せたチャットは、エージェントのコマンドがチャットを名指しするホスト（Claude Code、Codex、Kiro CLI、opencode: `CHAT_NAMING_HOSTS`）では `cursor-followed` です。そこでのどのチャットとも同じようにその作業に参加しますが、そこでの最初の AI-DLC の手順（読み取り専用のプローブ以外の `next`、`continue`、`report`、`park`、回答の読み取り以外に `aidlc-log.ts` を通じて記録するもの、Unit のチェックポイントの判断、またはそれが変える設定）までは、ゲートはそれに対して退きます（`hookOutsideGate`、`chatAwaitsFirstStep`）。その手順が source を `cursor` に書き換えます（`chatTookStep`）。このチェックアウトのワークツリー、またはここで claim した Unit は、最初からそれを止めます。その開発者のディスパッチは、その作業上のどのチャットとも同じように、計画と向き合います。Cursor、Copilot、Kiro IDE（およびそのツリーを実行する Kiro CLI v3）では、コマンドはプロセスツリーを通じてしかチャットを見つけられないため、そこでの最初の接触は `cursor` を記録し、ゲートは最初からチャットを止めます。兄弟だけのワークツリーの委譲メタデータが不正または古いために参加を判断できないときは、ワークフローを選択しません。フックは何も書き込まず、レビュアーの読み取り範囲はフェイルオープンし、ゲートは退かないので Plan Approval は変更を拒否し、エンジンは修復すべきファイル（`.aidlc/worktree-meta.json`）か、作業すべき親チェックアウトを示して拒否します。
+**参加。** 解決は記録を名指ししますが、この会話がその記録へ書き込んだり、その記録に止められたりしてよいかどうかは決めません。それを決めるのは `workflowParticipation()` で、マシンローカルな証拠だけから判断します。証拠は、`source` が選択を記録しているバインディング（`create`、`migration`、`switch`、`space-switch-cursor`、`cursor`、`cursor-followed`、`stamp`）、またはその記録を名指しする `active-intent` カーソルです。さらに、保存された source として信頼するのではなく呼び出しのたびに確認し直すものとして、検証済みの委譲されたワークツリー、このワークツリー自身のメタデータ（作成元リポジトリの git common dir と照合します）、そのインテントについてこのマシンで claim した Unit があります。コマンドの出力でしか見えない作成は、記録の gitignore 対象のエンジンディレクトリに intent create の 1 回限りのレシートがあれば `create` として数えます。再開時、バインディングのないセッションは自身の UUID の刻印に従い、その記録を `stamp` として結び付けます。刻印されるのは参加したセッションだけです。選択なしに結び付けるライター（`observed-create`、`space-switch-lone`）は刻印を消すからです。コミット済みの記録が 1 つだけあることや、カーソルが別の記録を名指ししている source なしのバインディングは証拠になりません。そのため、AI-DLC のワークツリーメタデータを持たない素の `git worktree` は、インテントを明示的に選びます。フックは呼び出しごとに一度分類し、ペイロードのセッションを固定するので、その書き込みも同じ選択を使います。選択されたワークフローの外にある会話は、そこへ何も書き込まず、そのゲートにも止められません。一方、ランタイムの完全性、ライフサイクルコマンドの直接の拒否、claim したチェックアウトの書き込み範囲は引き続き適用されます。エンジンはそのような会話を、アクティブなインテントがないものとして扱います（`next` はどのインテントで作業するかを尋ね、`continue`、`report`、`park` は、エージェント向けの手順を示して拒否します。作業を一覧し、依頼が対象とするものを選び、同じコマンドをもう一度実行する、という手順です）。SessionStart（またはその最初のコマンド）がカーソルの名指しした作業に載せたチャットは、エージェントのコマンドがチャットを名指しするホスト（Claude Code、Codex、Kiro CLI (V2)、opencode。`CHAT_NAMING_HOSTS` はハーネス ID で判定）では `cursor-followed` です。そこでのどのチャットとも同じようにその作業に参加しますが、そこでの最初の AI-DLC の手順（読み取り専用のプローブ以外の `next`、`continue`、`report`、`park`、回答の読み取り以外に `aidlc-log.ts` を通じて記録するもの、Unit のチェックポイントの判断、またはそれが変える設定）までは、ゲートはそれに対して退きます（`hookOutsideGate`、`chatAwaitsFirstStep`）。その手順が source を `cursor` に書き換えます（`chatTookStep`）。このチェックアウトのワークツリー、またはここで claim した Unit は、最初からそれを止めます。その開発者のディスパッチは、その作業上のどのチャットとも同じように、計画と向き合います。Cursor、Copilot、Kiro（Kiro IDE および同じツリーを実行する `kiro-cli --v3`）では、コマンドはプロセスツリーを通じてしかチャットを見つけられないため、そこでの最初の接触は `cursor` を記録し、ゲートは最初からチャットを止めます。兄弟だけのワークツリーの委譲メタデータが不正または古いために参加を判断できないときは、ワークフローを選択しません。フックは何も書き込まず、レビュアーの読み取り範囲はフェイルオープンし、ゲートは退かないので Plan Approval は変更を拒否し、エンジンは修復すべきファイル（`.aidlc/worktree-meta.json`）か、作業すべき親チェックアウトを示して拒否します。
 
 セッションバインディングは
 `aidlc/.aidlc-sessions/<safe-session-id>.binding.json` に置かれます。生成された（spawn された）ツールは、
@@ -627,6 +629,8 @@ CLAUDE_PID process is alive; KIRO_SESSION_ID) > PID ancestry > none` という�
 設定された場合、ヘッドレス自動化のための継ぎ目にもなります。
 
 SessionStart は、訪れた各 PID の以前のセッションを、識別子が検証されるまで `sessionId` が null の記録で失効させます。POSIX ではその障壁を照会の前に書きます。Windows は先に親子関係を検査します。検証済みの、子より新しいか同時刻の親は、その PID 記録を変えずに拒否します（GC 中も同じです）。検査ができない場合も、Windows は既知の親スロットを失効させて停止し、未検証のセッションを公開しません。したがって、失敗したりタイムアウトしたりした更新は、プロセスの検査が回復したときに以前のセッションを復活させることはできません。明示的なペイロードの識別子、環境の識別子、共有カーソルへのフォールバックは引き続き適用されます。後で成功した SessionStart が null の記録を置き換えます。
+
+PID エントリーの隣にある `aidlc/.aidlc-sessions/pids/<pid>.release-check` は、バージョンを固定したプロジェクトが、そのセッションプロセスのチャットでリリース全体の検査に合格したことを記録します。記録にはリリース、プロジェクトのハーネス、解決済みの実行ファイルが含まれます。固定リリースのディスパッチは全体の検査後にこのファイルを書き込みます。有効なエントリーが同じチャットを指し、既知の開始時刻も同じ間は、後続の呼び出しでハッシュ計算だけを省略します。開始時刻のないエントリーは対象外です。GC は古いエントリーと一緒に `.release-check` を削除し、ディスパッチも書き込み時に対応エントリーが消えたファイルを整理します。
 
 Codex アダプターはさらに、検証済みのペイロードアイデンティティをすべての POSIX Bash
 コマンドとコアフックの子プロセスへピン留めするため、サンドボックス化された macOS は
@@ -672,7 +676,7 @@ SessionStart は解決済みのセッションスペースのコピーを書き�
 
 4. **`aidlc-state.md` による状態追跡** -- 単一の Markdown 状態ファイルが、ステージ完了状況、現在ステータス、ワークスペース文脈、スコープ設定、実行計画、ランタイム状態（改訂回数と、receiptに結び付く`Construction Verification Command`を含むConstruction設定）を追跡します。ステージは結果をオーケストレーションエンジンへ報告します。エンジンの内部状態遷移がこのファイルを更新し、ライフサイクル監査行を出力し、原子的にルーティングします。ステージの散文がライフサイクルのチェックボックスを直接編集することは決してありません。圧縮前フックが、コンテキスト圧縮の前に状態ファイル構造を検証します。ステージレベルのタスク ID は状態ファイルへ保存せず、実行時に `TaskList` から解決されます（`"Inception - Requirements Analysis"` のような件名で照合）。これはコンテキスト圧縮後でも実際のタスクシステム状態を反映するため、より堅牢です。
 
-5. **共有契約としてのステージプロトコル** — 33 ステージが stage-protocol.md を読み、承認ゲート・3 つの質問モード・完了メッセージ・状態追跡を共有します。Recovery と governance は条件付きです。reviewer・ensemble・Construction・swarm・§13 learnings の 5 モジュールは directive.protocol_modules で選択します。learnings が日誌と学びの手続きを所有し、指定がなければどちらも実施しません。
+5. **共有契約としてのステージプロトコル** — 33 ステージが `stage-protocol.md` を読み、承認ゲート、質問形式（Guide Me / Edit File / Chat の 3 モード）、完了メッセージ、状態追跡を共有します。Recovery とフェーズの governance は条件付きのファイルです。reviewer、ensemble、Construction、swarm、§13 learnings の 5 モジュールは `directive.protocol_modules` で選択します。learnings が日誌と学びの手続きを担当し、指定がなければどちらも実施しません。これにより動作を統一しつつ、まれに通る経路のコンテキストを毎回読み込まずに済みます。
 
 6. **2 層ナレッジアーキテクチャ** -- 方法論ナレッジはフレームワーク同梱の `knowledge/` に出荷されます（共有原則 + エージェント別方法論）。ユーザー管理のチームナレッジは、スペースレベルの `aidlc/spaces/<space>/knowledge/`（そのスペースの `intents/` の兄弟）に置かれ、エンジンが空で作成し、チームが中身を入れます。これにより、フレームワークのアップグレードとチームのカスタマイズが分離されます。
 
@@ -686,13 +690,13 @@ SessionStart は解決済みのセッションスペースのコピーを書き�
 
 11. **フェーズ境界検証** -- トレーサビリティチェックは、アイデエーション、インセプション、コンストラクションの終わりに実行され（初期化→アイデエーションの遷移にはありません）、そのフェーズの最後のステージが `<record>/verification/` に書き込みます。これにより、要件から設計へのリンク欠落、孤立した成果物、不整合を、下流ステージが不完全な基盤の上に積み上がる前に捕捉します。
 
-12. **フックベースの監査ロギング** -- 書き込み・編集操作に対するツール使用後フックが、成果物の作成と変更をインテントの `audit/` 分割記録へ自動記録します。圧縮前フックはコンテキスト圧縮前に状態ファイル構造を検証します。サブエージェント停止フックはサブエージェント完了を記録します。131イベントの分類体系（`knowledge/aidlc-shared/audit-format.md` で定義。[状態機械](12-state-machine.md) にイベント発生元レジストリの説明あり）により事後分析が可能です。主要イベントには `STAGE_STARTED`, `STAGE_COMPLETED`, `DECISION_RECORDED`, `SCOPE_CHANGED`, `RULE_LEARNED` があります。
+12. **フックベースの監査ロギング** -- 書き込み・編集操作に対するツール使用後フックが、成果物の作成と変更をインテントの `audit/` 分割記録へ自動記録します。圧縮前フックはコンテキスト圧縮前に状態ファイル構造を検証します。サブエージェント停止フックはサブエージェント完了を記録します。134 イベントの分類体系（`knowledge/aidlc-shared/audit-format.md` で定義。[状態機械](12-state-machine.md) にイベント発生元レジストリの説明あり）により事後分析が可能です。主要イベントには `STAGE_STARTED`, `STAGE_COMPLETED`, `DECISION_RECORDED`, `SCOPE_CHANGED`, `RULE_LEARNED` があります。
 
 13. **ネストした委譲なし** -- コンダクター（`SKILL.md`）がすべてのエージェントタスク呼び出しを行います。エージェント同士が互いを呼び出したり、サブエージェントを起動したりはしません。これにより、委譲グラフがフラットでデバッグしやすく保たれます。
 
 14. **セッション再開** -- 新しいセッションで素の `/aidlc` を実行すると、チェックポイントから作業を続けます。本人は、現在ステージのやり直し、特定ステージへのジャンプ、新規開始（並行する新しいインテント）を求めることができます。これにより、ユーザーは状態ファイルを手編集せずに、ワークフローの進行を細かく制御できます。
 
-15. **ステージ / フェーズジャンプコマンド** -- `--stage <slug|#>` と `--phase <name|#>` は、特定のステージまたはフェーズへ直接ジャンプします。`--scope <scope>` はワークフロースコープを設定または上書きします。前方ジャンプは中間ステージを `[S]`（スキップ済み）としてマークします。単独の unit-major の Construction では、進行中の手順へのジャンプはそのまま続行するだけで、ある Unit が作業を終えたあとの、より後の Unit 単位の手順へのジャンプは進行中の Unit だけを先へ進め、それ以外の前方ジャンプは何をスキップするか、何をやり直すかを示します。後方ジャンプは下流ステージを `[ ]` に戻して対象から前方再生します。相互に組み合わせ可能です。
+15. **ステージ / フェーズジャンプコマンド** -- `--stage <slug|#>` と `--phase <name|#>` は、特定のステージまたはフェーズへ直接ジャンプします。`--scope <scope>` はワークフロースコープを設定または上書きします。前方ジャンプは中間ステージを `[S]`（スキップ済み）としてマークします。単独の unit-major の Construction と、すべての Unit を自分で処理するチームのメインチェックアウトでは、現在の手順へのジャンプはそのまま続行します。より後の Unit 単位の手順へジャンプすると、進行中の Unit だけが先へ進みます。その他の前方ジャンプでは、スキップまたはやり直しの対象が表示されます。後方ジャンプは下流ステージを `[ ]` に戻して対象から前方再生します。相互に組み合わせ可能です。
 
 ## ディレクトリ構造: テスト
 

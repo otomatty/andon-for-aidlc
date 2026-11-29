@@ -16,6 +16,20 @@ function parse(stdout: string, code = 0, stderr = "", version = "2.8.1") {
 }
 
 describe("native doctor verbose report contract", () => {
+  it("accepts the 2.11.5 project-folder notice between the header and first section", () => {
+    const notice =
+      "Project folder for this report: /作業/My project (client) (not the folder you ran doctor from).";
+    const stdout = healthy.replace("AI-DLC doctor", `AI-DLC doctor\n${notice}`);
+    expect(parse(stdout, 0, "", "2.11.5")).toMatchObject({
+      outcome: "ok",
+      counts: { passed: 4, warnings: 0, failed: 0 },
+      rawOutput: stdout,
+      unparsedOutput: [],
+    });
+    const misplaced = healthy.replace("Machine\n", `Machine\n${notice}\n`);
+    expect(parse(misplaced, 0, "", "2.11.5").unparsedOutput).toContain(notice);
+  });
+
   it("keeps v2.10 parked recovery information outside diagnostic counts", () => {
     const extra = "Parked attempts\n  ok    api / 20260924 (repo ., age 1 days, mode parked)\n        restored checkout: absent - <project>/parked\n        restore: aidlc engine worktree restore --slug api\n        purge: aidlc engine worktree purge --slug api\n\n";
     const result = parse(healthy.replace("Framework integrity", extra + "Framework integrity"));

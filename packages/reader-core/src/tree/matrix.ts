@@ -30,7 +30,7 @@ const VERDICT_RE = /\*\*Verdict:\*\*\s*(NOT-READY|READY)\b/g;
 async function listMarkdown(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   return entries
-    .filter((e) => e.isFile() && e.name.endsWith(".md"))
+    .filter((e) => e.isFile() && e.name.endsWith(".md") && e.name !== "memory.md")
     .map((e) => e.name)
     .sort(); // R-RC-5: never rely on FS return order
 }

@@ -1,55 +1,53 @@
 #!/usr/bin/env bun
 /** One candidate for docs, shells, installer metadata and verified Doctor evidence. */
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { runCli as buildArtifacts } from "./build-artifact-map.ts";
 import { verifyUpstream } from "./capture-doctor-fixtures.ts";
-import { readShellOverrides, shellHash } from "./check-bundled-shells.ts";
-import { readFrom, workflowsTarget } from "./check-workflows-compatibility.ts";
-import { parseUpstreamStateVersion } from "./check-workflows-drift.ts";
-import { recordDoctorCandidates } from "./record-doctor-candidate.ts";
+import { parseUpstreamStateVersion, readFrom, workflowsTarget } from "./lib/workflows-pin.ts";
+import { DoctorCandidateError, recordDoctorCandidates } from "./record-doctor-candidate.ts";
+import { stampWorkflowsPin } from "./stamp-workflows-pin.ts";
 import { runCliWithIndex as syncDocs } from "./sync-official-docs.ts";
 import { runCli as syncShells } from "./sync-workflows-shell.ts";
 
-export function updateVersionDeclarations(root: string, previous: string, next: string): void {
-  const edit = (file: string, change: (source: string) => string) => {
-    const filename = path.join(root, file);
-    writeFileSync(filename, change(readFileSync(filename, "utf8")));
-  };
-  for (const map of ["bridge-map", "agent-map"])
-    edit(`packages/docs-bridge/data/${map}.json`, (text) =>
-      text.replace(/("sourceVersion": "aidlc )\d+\.\d+\.\d+/, `$1${next}`),
+export { updateVersionDeclarations } from "./lib/workflows-pin.ts";
+
+function writeDoctorReview(root: string, blocking: string[], review: string[], command?: string) {
+  const log = path.join(root, "logs/doctor-review.md");
+  if (!blocking.length && !review.length) {
+    rmSync(log, { force: true });
+    return;
+  }
+  const sections = ["### Doctor の候補検査"];
+  for (const [heading, findings] of [
+    ["登録を止める問題 (Blocking)", blocking],
+    ["人の確認が必要な項目 (Review)", review],
+  ] as const) {
+    if (findings.length) {
+      const lines = findings
+        .join("\n")
+        .split(/\r?\n/)
+        .map((line) => `    ${line}`);
+      sections.push(`#### ${heading}\n\n${lines.join("\n")}`);
+    }
+  }
+  if (command)
+    sections.push(
+      `依存ファイルの差分と 3 OS の採取結果を確認した後に実行してください。\n\n    ${command}`,
     );
-  edit("packages/shared-types/src/workflows-management.ts", (text) =>
-    text.replace(/(WORKFLOWS_TARGET_VERSION\s*=\s*")[^"]+/, `$1${next}`),
-  );
-  edit("AGENTS.md", (text) => text.replace(/(AI-DLC Workflows )\d+\.\d+\.\d+/, `$1${next}`));
-  edit("README.md", (text) =>
-    text
-      .split("\n")
-      .map((line) => (line.includes("aidlc-workflows") ? line.replaceAll(previous, next) : line))
-      .join("\n"),
-  );
+  mkdirSync(path.dirname(log), { recursive: true });
+  writeFileSync(log, `${sections.join("\n\n")}\n`);
 }
 
 export async function prepareUpdate(root: string, upstream: string, capturesRoot: string) {
   const previous = workflowsTarget(readFrom(root));
   const next = verifyUpstream(upstream);
-  const preserved = new Map<string, string>();
-  for (const [file, override] of Object.entries(readShellOverrides(root))) {
-    const distribution = file.startsWith(".cursor/") ? "cursor" : "claude";
-    const original = path.join(upstream, "dist", distribution, file);
-    if (
-      shellHash(original) === override.upstreamSha256 &&
-      shellHash(path.join(root, file)) === override.workspaceSha256
-    )
-      preserved.set(file, readFileSync(path.join(root, file), "utf8"));
-  }
   const args = ["--workspace", root, "--upstream", upstream, "--upstream-sha", next.upstreamSha];
   const shell = syncShells(args);
-  if (shell.status) throw new Error(shell.stderr);
-  for (const [file, content] of preserved) writeFileSync(path.join(root, file), content);
+  if (shell.status) throw new Error(shell.stderr.trimEnd());
+  for (const line of shell.stdout.split("\n")) {
+    if (line.startsWith("shell_patch=")) console.log(line);
+  }
   const docs = await syncDocs(args);
   if (docs.status) throw new Error(docs.stderr);
   const state = parseUpstreamStateVersion(
@@ -57,19 +55,38 @@ export async function prepareUpdate(root: string, upstream: string, capturesRoot
   );
   if (state !== previous.stateVersion)
     throw new Error(`State Version changed to ${state}; reader compatibility needs review`);
-  updateVersionDeclarations(root, previous.version, next.version);
-  const artifacts = buildArtifacts(["--workspace", root]);
-  if (artifacts.status) throw new Error(artifacts.stdout);
-  const directories = readdirSync(capturesRoot, { withFileTypes: true })
+  stampWorkflowsPin(root);
+  const entries = existsSync(capturesRoot)
+    ? readdirSync(capturesRoot, { withFileTypes: true })
+    : [];
+  const directories = entries
     .filter((e) => e.isDirectory())
-    .map((e) => path.join(capturesRoot, e.name));
-  recordDoctorCandidates(root, directories, previous.version);
-  const formatted = spawnSync(
-    process.execPath,
-    ["x", "--no-install", "oxfmt", "packages/vscode-extension/data/doctor-compatibility.json"],
-    { cwd: root, encoding: "utf8" },
-  );
-  if (formatted.status !== 0) throw new Error(formatted.stderr);
+    .map((e) => path.join(capturesRoot, e.name))
+    .sort();
+  let result;
+  try {
+    result = recordDoctorCandidates(root, directories, previous.version, { allPlatforms: true });
+  } catch (error) {
+    if (error instanceof DoctorCandidateError)
+      writeDoctorReview(root, error.findings.blocking, error.findings.review);
+    throw error;
+  }
+  const command = result.recorded
+    ? undefined
+    : [
+        "bun scripts/record-doctor-candidate.ts --all-platforms --accept-dependency-review",
+        result.comparedWithVersion,
+        ...directories.map((dir) => `'${path.relative(root, dir).replaceAll("'", "'\\''")}'`),
+      ].join(" ");
+  writeDoctorReview(root, [], result.review, command);
+  if (result.recorded) {
+    const formatted = spawnSync(
+      process.execPath,
+      ["x", "--no-install", "oxfmt", "packages/vscode-extension/data/doctor-compatibility.json"],
+      { cwd: root, encoding: "utf8" },
+    );
+    if (formatted.status !== 0) throw new Error(formatted.stderr);
+  }
   console.log(
     `Prepared ${next.version} (${next.upstreamSha}). Run bun run check before publication.`,
   );

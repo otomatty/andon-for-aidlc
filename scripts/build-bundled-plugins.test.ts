@@ -1,4 +1,14 @@
-import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +18,7 @@ import {
   bundlePlugins,
   buildCatalog,
   diffTrees,
+  harnessFiles,
   parseListing,
   regenerateCatalog,
   scopeStages,
@@ -125,6 +136,54 @@ describe("scopeStages", () => {
 
   it("refuses a scope the composed graph does not know", () => {
     expect(() => scopeStages(graph, grid, "missing", "x", new Set())).toThrow(/missing/);
+  });
+});
+
+describe("harnessFiles", () => {
+  let work: string;
+  beforeAll(() => {
+    work = mkdtempSync(path.join(tmpdir(), "bundled-harness-"));
+  });
+  afterAll(() => rmSync(work, { recursive: true, force: true }));
+
+  it("lists existing tracked and non-ignored untracked files once", () => {
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" });
+    const harness = ".claude";
+    const tracked = ".claude/tracked.ts";
+    const removed = ".claude/removed.ts";
+    const added = ".claude/new engine file.ts";
+
+    git("init", "--quiet");
+    mkdirSync(path.join(work, harness));
+    writeFileSync(path.join(work, ".gitignore"), ".claude/settings.local.json\n");
+    writeFileSync(path.join(work, tracked), "tracked\n");
+    writeFileSync(path.join(work, removed), "removed\n");
+    git("add", "--", ".gitignore", tracked, removed);
+    git(
+      "-c",
+      "user.name=Bundled Plugins Test",
+      "-c",
+      "user.email=bundled-plugins@example.com",
+      "commit",
+      "--quiet",
+      "--no-gpg-sign",
+      "-m",
+      "Add harness files",
+    );
+
+    rmSync(path.join(work, removed));
+    writeFileSync(path.join(work, added), "new\n");
+    writeFileSync(path.join(work, harness, "settings.local.json"), "{}\n");
+
+    // An unmerged path appears once per index stage in the cached listing.
+    const blob = git("rev-parse", `HEAD:${tracked}`).trim();
+    git("update-index", "--force-remove", "--", tracked);
+    execFileSync("git", ["update-index", "--index-info"], {
+      cwd: work,
+      input: `100644 ${blob} 2\t${tracked}\n100644 ${blob} 3\t${tracked}\n`,
+    });
+
+    expect(harnessFiles(work, harness).sort()).toEqual([added, tracked]);
   });
 });
 

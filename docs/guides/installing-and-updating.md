@@ -90,5 +90,5 @@ Andon は、拡張で検証した対応版の aidlc-workflows を導入・更新
 
 ## 同時に扱えないもの
 
-- 設定フォルダーが競合する GitHub Copilot と opencode、Kiro CLI と Kiro IDE は、それぞれ同時に設定できません。
+- 設定フォルダーが競合する GitHub Copilot と opencode は同時に設定できません。Kiro（Kiro IDE・Kiro CLI v3）と Kiro CLI (V2) は同じ .kiro/ を使うため、同時に設定できません。
 - 同じ拡張ホストで複数のフォルダーを開いていても、インストール・更新は一度に 1 件だけです。PC の既定の版を戻して処理が終わるまで、ほかのフォルダーでの実行は待ってから再試行してください。

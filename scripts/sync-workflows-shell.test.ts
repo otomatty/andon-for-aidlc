@@ -55,6 +55,7 @@ function seedUpstream(version = "2.7.0", cursorVersion = version): string {
 /** A workspace whose harness trees match those shells exactly. */
 function seedWorkspace(version = "2.6.124"): string {
   const root = mkdtempSync(join(tmpdir(), "shell-workspace-"));
+  write(root, "scripts/workflows-shell-overrides.json", '{\n  "patches": {},\n  "hashes": {}\n}\n');
   for (const rel of [".claude", ".cursor"]) {
     writeTree(root, rel, version);
     write(root, `${rel}/scopes/aidlc-prd-implementation.md`, "# local scope\n");
@@ -254,6 +255,7 @@ describe("formatShellPrBody", () => {
       version: "2.7.0",
       previousVersion: "2.6.124",
       upstreamSha: SHA,
+      patchReport: [],
       results: [
         {
           harness: CLAUDE,
@@ -279,6 +281,7 @@ describe("formatShellPrBody", () => {
       version: "2.7.0",
       previousVersion: null,
       upstreamSha: SHA,
+      patchReport: [],
       results: [
         {
           harness: CURSOR,
@@ -300,6 +303,7 @@ describe("formatShellPrBody", () => {
       version: "2.7.0",
       previousVersion: null,
       upstreamSha: SHA,
+      patchReport: [],
       results: [
         {
           harness: CLAUDE,
@@ -343,6 +347,41 @@ describe("runCli", () => {
     // Owned here, so untouched.
     expect(existsSync(join(workspace, ".claude/scopes/aidlc-prd-implementation.md"))).toBe(true);
     expect(readFileSync(prBody, "utf8")).toContain("2.7.0");
+  });
+
+  it("stops before writing either shell or the hashes when a patch hunk fails", () => {
+    const upstream = seedUpstream();
+    const workspace = seedWorkspace();
+    const table = JSON.stringify({
+      patches: { "settings.patch": { ".cursor/settings.json": "test" } },
+      hashes: {},
+    });
+    write(workspace, "scripts/workflows-shell-overrides.json", table);
+    write(
+      workspace,
+      "scripts/shell-patches/settings.patch",
+      "--- a/source\n+++ b/source\n@@ -1 +1 @@\n-no match\n+patched\n",
+    );
+
+    const result = runCli([
+      "--upstream",
+      upstream,
+      "--upstream-sha",
+      SHA,
+      "--workspace",
+      workspace,
+    ]);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "shell_patch=failed settings.patch → .cursor/settings.json: hunk 1",
+    );
+    for (const { localRel } of HARNESSES) {
+      expect(readShellVersion(join(workspace, localRel))).toBe("2.6.124");
+    }
+    expect(readFileSync(join(workspace, "scripts/workflows-shell-overrides.json"), "utf8")).toBe(
+      table,
+    );
   });
 
   it("reports changed=false and writes nothing when the shell is already current", () => {

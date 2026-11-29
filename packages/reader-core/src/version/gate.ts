@@ -2,7 +2,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { MAX_READ_BYTES } from "@andon/core-utils";
 import {
+  compareReleaseIds,
   CURRENT_STATE_VERSION,
+  parseReleaseId,
+  type ReleaseId,
   type VersionGate,
   type VersionGateRollback,
   versionGateRollbackCommands,
@@ -17,7 +20,6 @@ import {
   unreadableNativeStamps,
 } from "./harness.ts";
 import { inspectProjectPin, readNativeInstall } from "./native-install.ts";
-import { compareReleaseIds, parseReleaseId, type ReleaseId } from "./release-id.ts";
 
 /**
  * The single version check every surface enforces (docs/maintenance/version-gate-design.md).

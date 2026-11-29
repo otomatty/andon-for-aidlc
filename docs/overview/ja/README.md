@@ -30,15 +30,17 @@ aidlc config --harness claude
 aidlc doctor
 ```
 
-`claude` は `kiro`、`kiro-ide`、`codex`、`cursor`、`opencode`、`copilot` に置き換えられます。
+`claude` は `kiro`、`kiro-v2`、`codex`、`cursor`、`opencode`、`copilot` に置き換えられます。
 引数なしの `aidlc config` は対話形式のセットアップを開始します。
+
+AI-DLC 2.11.3 以前と、2026年11月4日・5日の 2.11.4 プレビューでは、Kiro に `--harness kiro-ide`、Kiro CLI (V2) に `--harness kiro` を使います。これらの版は `kiro-v2` に対応していません。`--harness kiro-ide` は、これらの版でも 2.11.5 でも Kiro を指定します。
 
 ### 3. 開始する
 
 設定したハーネスを開き、作業内容を伝えます。
 
 ```text
-/aidlc 在庫管理用の REST API を作る
+/aidlc Build a REST API for inventory management
 ```
 
 Codex CLI では `$aidlc` を使います。プロバイダーの設定、信頼の確認、プロジェクト設定の更新、最初のワークフローについては、[はじめに](guide/01-getting-started.md) を参照してください。
@@ -48,8 +50,8 @@ Codex CLI では `$aidlc` を使います。プロバイダーの設定、信頼
 | ハーネス | ガイド |
 | --- | --- |
 | Claude Code | [はじめに](guide/01-getting-started.md) |
-| Kiro CLI | [Kiro CLI で AI-DLC を動かす](guide/harnesses/kiro-cli.md) |
-| Kiro IDE | [Kiro IDE で AI-DLC を動かす](guide/harnesses/kiro-ide.md) |
+| Kiro（Kiro IDE、Kiro CLI v3） | [Kiro で AI-DLC を動かす](guide/harnesses/kiro.md) |
+| Kiro CLI (V2) | [Kiro で AI-DLC を動かす（Kiro CLI (V2)）](guide/harnesses/kiro.md#kiro-cli-v2) |
 | Codex CLI | [Codex CLI での AI-DLC](guide/harnesses/codex-cli.md) |
 | Cursor | [Cursor での AI-DLC](guide/harnesses/cursor.md) |
 | opencode | [opencode での AI-DLC](guide/harnesses/opencode.md) |
@@ -65,7 +67,7 @@ Codex CLI では `$aidlc` を使います。プロバイダーの設定、信頼
 | [ファシリテーターガイド](guide/facilitator-guide.md) | ワークショップの運営やチームの支援: 準備チェック、復旧プレイブック、ハーネスの比較 |
 | [インストールとライフサイクル](guide/18-install-and-lifecycle.md) | 更新、バージョン固定、オフライン導入、ミラーの利用、アンインストール、またはプロジェクトからの AI-DLC の削除 |
 | [ハーネスエンジニアガイド](harness-engineering/00-overview.md) | ステージ、エージェント、スコープ、ルール、センサー、ナレッジを調整する |
-| [開発とリリース](https://github.com/awslabs/aidlc-workflows/blob/6a378b53c0a4fe0641ed7d8de8dfff94264d5b6a/DEVELOPERS.md) | PR の AI レビュー、preview での検証、stable 公開までを進める |
+| [開発とリリース](https://github.com/awslabs/aidlc-workflows/blob/30d674ed196c7051222130ce344bf513c82eff2b/DEVELOPERS.md) | PR の AI レビュー、preview での検証、stable 公開までを進める |
 | [開発者リファレンス](reference/00-overview.md) | エンジン、フック、パッケージ化、テストスイートを変更する |
 
 ## 開発

@@ -630,4 +630,489 @@ describe("translateDoctorText", () => {
       translateDoctorText("Kiro IDE ignore sources: none hide .kiro/ (3 file(s) checked)", "label"),
     ).toBe("Kiro IDE の除外設定: .kiro/ を隠す設定はありません（3 件のファイルを確認）");
   });
+
+  it("translates the 2.11.4 and 2.11.5 Doctor lines and still translates the older forms", () => {
+    const records =
+      "Workspace records: 2 uncommitted change(s) under aidlc/ (advisory - the shared records travel by git; ";
+    const trust =
+      "Native command trust: host hooks and permission entries select the installed `aidlc` command";
+    const cliRestart = "then quit Kiro and start `kiro-cli --v3` again in this folder";
+    const rulePath = "aidlc/spaces/default/memory/team.md";
+    const pluginMissing =
+      "installed plugin missing from your host's list; if you composed it from its folder, it keeps working and needs nothing; otherwise reinstall it in your host, or run `aidlc engine plugin sync --prune-missing` to remove it and everything it added to this project";
+    const uninstall =
+      "resolve the reported problem, then run `& 'C:\\Program Files\\aidlc.exe' uninstall --purge` to retry";
+    const uninstallTail =
+      "; a cleanup that stopped before removing files is planned again from what is on disk";
+    const discard = "aidlc engine worktree discard --slug <slug> --intent <record> --space <space>";
+    const instruction = "Codex reads AGENTS.override.md";
+    const rows: [string, "label" | "fix", string][] = [
+      [
+        records +
+          "commit & push so teammates get them: `git add aidlc/`, `git commit`, `git push`)",
+        "label",
+        "`git add aidlc/`、`git commit`、`git push`",
+      ],
+      [records + "commit & push so teammates get them)", "label", "コミットしてプッシュ"],
+      [
+        records +
+          "commit & push so teammates get them: `git add aidlc/ && git commit && git push`)",
+        "label",
+        "`git add aidlc/ && git commit && git push`",
+      ],
+      ...(
+        ["request folder", "forwarding latch", "request folder and forwarding latch"] as const
+      ).flatMap((blocker): [string, "label" | "fix", string][] => {
+        const name = {
+          "request folder": "依頼フォルダー",
+          "forwarding latch": "依頼の転送記録",
+          "request folder and forwarding latch": "依頼フォルダーと依頼の転送記録",
+        }[blocker];
+        return [
+          [
+            records +
+              `commit & push them so teammates get them once the ${blocker} steps below are done)`,
+            "label",
+            name,
+          ],
+          [`do the ${blocker} steps below first; then this row names the commit`, "fix", name],
+        ];
+      }),
+      [
+        "AI-DLC hook aidlc-guard-tool-call is switched off: the approved plan, reviewed work and AI-DLC's records are not protected",
+        "label",
+        "承認した計画",
+      ],
+      [
+        "AI-DLC hook aidlc-guard-tool-call is switched off in Kiro's Agent Hooks: the approved plan, reviewed work and AI-DLC's records are not protected",
+        "label",
+        "Kiro の Agent Hooks",
+      ],
+      [
+        "AI-DLC hooks switched off: aidlc-session-start (your first prompt starts the session instead); aidlc-after-shell (it no longer runs)",
+        "label",
+        "aidlc-after-shell（実行されなくなります）",
+      ],
+      [
+        "AI-DLC hooks switched off in Kiro's Agent Hooks: aidlc-session-start (your first prompt starts the session instead)",
+        "label",
+        "Kiro の Agent Hooks",
+      ],
+      [
+        `in Kiro CLI, change "enabled": false to true in .kiro/hooks/aidlc-guard-tool-call.kiro.hook, ${cliRestart}; in Kiro IDE, turn aidlc-guard-tool-call back on under Agent Hooks`,
+        "fix",
+        "`.kiro/hooks/aidlc-guard-tool-call.kiro.hook`",
+      ],
+      [
+        `in Kiro CLI, change "enabled": false to true in their .kiro/hooks/ files, ${cliRestart}; in Kiro IDE, turn them back on under Agent Hooks`,
+        "fix",
+        "`.kiro/hooks/`",
+      ],
+      [
+        'turn aidlc-guard-tool-call back on under Kiro\'s Agent Hooks, or set "enabled": true in .kiro/hooks/aidlc-guard-tool-call.kiro.hook',
+        "fix",
+        '"enabled": true',
+      ],
+      [
+        'turn them back on under Kiro\'s Agent Hooks, or set "enabled": true in their .kiro/hooks/ files',
+        "fix",
+        ".kiro/hooks/",
+      ],
+      [
+        "This is expected before your first Kiro CLI chat in this folder. If you already started one, type /agent and pick aidlc; if aidlc is not in that list, type /upgrade-agent and choose the workspace agents, then quit Kiro and start `kiro-cli --v3` again in this folder; or, to switch this project to Kiro, quit Kiro, run `bun .kiro/tools/aidlc.ts config --harness kiro` in a terminal in this folder and, once it has finished, start `kiro-cli --v3`; or quit Kiro and start it again in this folder with: kiro-cli --v2 --agent aidlc (Kiro CLI 2.21.4 or later; for an older one, see the AI-DLC Kiro CLI guide). Then run doctor again.",
+        "fix",
+        "`bun .kiro/tools/aidlc.ts config --harness kiro`",
+      ],
+      [
+        `Instruction file: block present, user content preserved; framework-owned file intact; ${instruction} instead of AGENTS.md`,
+        "label",
+        "フレームワーク管理ファイルも正常です",
+      ],
+      [
+        `Instruction file: hand-modified - conflict (AGENTS.md); block or file missing (.codex/AGENTS.md); ${instruction}, which has no AI-DLC block; AI-DLC keeps its block in AGENTS.md`,
+        "label",
+        "ブロックまたはファイルがありません",
+      ],
+      [
+        `Instruction file: ${instruction}, whose AI-DLC block is not the current one; AI-DLC keeps its block in AGENTS.md`,
+        "label",
+        "AI-DLC のブロックが最新ではありません",
+      ],
+      [
+        `Instruction file: ${instruction}, whose AI-DLC:agents markers are unmatched or duplicated; AI-DLC keeps its block in AGENTS.md`,
+        "label",
+        "`AI-DLC:agents`",
+      ],
+      ["Instruction file: hand-modified - conflict (AGENTS.md)", "label", "AGENTS.md"],
+      ["Instruction file: block or file missing (AGENTS.md)", "label", "AGENTS.md"],
+      ["Instruction file: framework-owned file intact", "label", "管理ファイルは正常です"],
+      [
+        "to keep your version, move AGENTS.md somewhere else, then run `aidlc config` to recreate it; if you want Codex to read it too, copy the AI-DLC:agents block from AGENTS.md into AGENTS.override.md, keeping your own text",
+        "fix",
+        "`AGENTS.override.md`",
+      ],
+      [
+        "if you want Codex to read it too, run `bun .codex/tools/aidlc.ts config` to write AI-DLC's block to AGENTS.md, then copy it into AGENTS.override.md, keeping your own text",
+        "fix",
+        "`bun .codex/tools/aidlc.ts config`",
+      ],
+      [
+        "if you want Codex to read the current one, replace the AI-DLC block and any unmatched or duplicate AI-DLC:agents markers in AGENTS.override.md with the block from AGENTS.md, keeping your own text",
+        "fix",
+        "`AI-DLC:agents`",
+      ],
+      [
+        "if you want Codex to read the current one, run `aidlc config` to write AI-DLC's block to AGENTS.md, then replace the AI-DLC block and any unmatched or duplicate AI-DLC:agents markers in AGENTS.override.md with it, keeping your own text",
+        "fix",
+        "`aidlc config`",
+      ],
+      [trust, "label", "`aidlc`"],
+      [
+        trust +
+          "; your Claude Code settings also allow every Bash command without asking (`Bash` in .claude/settings.json)",
+        "label",
+        "確認なしで許可",
+      ],
+      [
+        "if no background subagent is actually running, delete aidlc/.aidlc-subagent-inflight yourself. Stale or malformed entries never authorize the Stop hook, but the ledger should not linger.",
+        "fix",
+        "`aidlc/.aidlc-subagent-inflight`",
+      ],
+      [
+        "if no background subagent is actually running, delete it ('rm aidlc/.aidlc-subagent-inflight'). Stale or malformed entries never authorize the Stop hook, but the ledger should not linger.",
+        "fix",
+        "'rm aidlc/.aidlc-subagent-inflight'",
+      ],
+      [
+        "A proposed plan change is waiting for the person's answer (approve, edit or reject)",
+        "label",
+        "承認、編集、却下",
+      ],
+      ["answer the proposed plan change in the chat that shows it", "fix", "チャットで回答"],
+      [
+        "Left over from an earlier AI-DLC version and no longer read: aidlc/.aidlc-compose-pending (safe to delete)",
+        "label",
+        "`aidlc/.aidlc-compose-pending`",
+      ],
+      ["delete aidlc/.aidlc-compose-pending", "fix", "`aidlc/.aidlc-compose-pending`"],
+      [
+        "Compose marker present (aidlc/.aidlc-compose-pending, under 1h old, fresh)",
+        "label",
+        "1 時間未満",
+      ],
+      ["Compose marker present (aidlc/.aidlc-compose-pending, 26h old, stale)", "label", "26 時間"],
+      [
+        "if no in-flight compose gate is actually pending, delete it ('rm aidlc/.aidlc-compose-pending') or resolve the pending gate. A stale marker no longer disables the Stop hook, but it should not linger.",
+        "fix",
+        "rm aidlc/.aidlc-compose-pending",
+      ],
+      [
+        `Inspect unrecognised names and unknown intent ownership. Recognised state files have no owning Bolt Refs entry or WORKTREE_DISCARDED row. Recover via '${discard}' (idempotent).`,
+        "fix",
+        discard,
+      ],
+      [
+        `1 unmatched (no audit trail): bolt-example; 1 cleanup-orphan (merge/discard landed, dir persists): bolt-other. Inspect the owning intent, then remove via '${discard}'.`,
+        "fix",
+        "bolt-other",
+      ],
+      [
+        "state files for example exist but slug not in Bolt Refs and no WORKTREE_DISCARDED row. Recover via 'aidlc-worktree discard --slug <slug>' (idempotent).",
+        "fix",
+        "aidlc-worktree discard --slug <slug>",
+      ],
+      [
+        uninstall + " (or reinstall if that command no longer runs)" + uninstallTail,
+        "fix",
+        "`& 'C:\\Program Files\\aidlc.exe' uninstall --purge`",
+      ],
+      [
+        uninstall + " (or reinstall if that command is gone)" + uninstallTail,
+        "fix",
+        "再インストール",
+      ],
+      [
+        "the last uninstall stopped and its record is gone or unreadable: run `aidlc uninstall` or the installer; either one clears the listed files",
+        "fix",
+        "`aidlc uninstall`",
+      ],
+      [
+        "keep the listed journal, cleanup script, and fence for inspection; see Troubleshooting",
+        "fix",
+        "Troubleshooting",
+      ],
+      [
+        "Forwarding latch: aidlc/.aidlc-forwarding-latch holds the words of a request of yours (1 that git tracks, 2 not ignored, 3 taken out of git, not committed yet)",
+        "label",
+        "git から外したが未コミットのもの 3 件",
+      ],
+      [
+        "add the line `aidlc/.aidlc-forwarding-latch` to the project folder's .gitignore, and check no later rule of yours un-ignores it, then in the project folder, take it out of git, keeping the file: `git rm --cached -f -- aidlc/.aidlc-forwarding-latch`, then commit and push the removal and the .gitignore change",
+        "fix",
+        "`git rm --cached -f -- aidlc/.aidlc-forwarding-latch`",
+      ],
+      [
+        "Workspace .gitignore: no managed block yet (advisory - run `aidlc system workspace-sync` once you declare repos)",
+        "label",
+        "宣言したら",
+      ],
+      [
+        "Workspace .gitignore: managed block missing (advisory - run `aidlc system workspace-sync` to generate it)",
+        "label",
+        "`aidlc system workspace-sync`",
+      ],
+      [
+        "Workspace .gitignore: managed block stale vs repos.json (advisory - run `aidlc system workspace-sync` to regenerate it)",
+        "label",
+        "生成し直してください",
+      ],
+      [
+        "Workspace repos: 2 manifest/disk drift (advisory - declared but not cloned [backend] - run `aidlc system workspace-sync`; on disk but not in repos.json [frontend] - add them to repos.json so the declared set matches what the runtime discovers (they already work at runtime; this only keeps clone/sync accurate))",
+        "label",
+        "ディスク上にありますが",
+      ],
+      ["Agent models: in Kiro CLI's model list", "label", "モデル一覧にあります"],
+      [
+        "Agent models: not checked against Kiro CLI's model list (Kiro did not answer)",
+        "label",
+        "応答しなかった",
+      ],
+      [
+        "Agent aidlc's model claude-sonnet is not in Kiro CLI's model list; Kiro runs an agent whose model it does not offer on your chat's model",
+        "label",
+        "`claude-sonnet`",
+      ],
+      [
+        "run `bun .kiro/tools/aidlc.ts config models --harness kiro --agent aidlc --model <id>` with a model from `kiro-cli chat --list-models`; `bun .kiro/tools/aidlc.ts config models --harness kiro --show` shows where its model is set",
+        "fix",
+        "`kiro-cli chat --list-models`",
+      ],
+      [
+        "Kiro terminal: this terminal runs without Kiro's shell integration, so every command shows exit code -1 and output after its first second is cut off (AI-DLC keeps its own replies in a file)",
+        "label",
+        "終了コード -1",
+      ],
+      [
+        "check that Kiro's setting `terminal.integrated.shellIntegration.enabled` is on and that Kiro's terminal is PowerShell with no extra arguments in its profile (Kiro may not start it in other terminals), then restart Kiro",
+        "fix",
+        "`terminal.integrated.shellIntegration.enabled`",
+      ],
+      [
+        "in Kiro's PowerShell terminal, run `Get-ExecutionPolicy -List` and `$ExecutionContext.SessionState.LanguageMode`: when MachinePolicy or UserPolicy is set, or the language mode is not FullLanguage, your organization manages it; when Process is set, Kiro took it from where it was started: start Kiro from the Start menu instead; when the policy in effect comes from CurrentUser or LocalMachine and is Restricted or AllSigned, `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` there lets Kiro's script load; then restart Kiro",
+        "fix",
+        "`Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`",
+      ],
+      [
+        'Registered repo "backend" has no folder in the workspace: Reverse Engineering would analyse the whole workspace under its name',
+        "label",
+        "`backend`",
+      ],
+      [
+        'restore or clone "backend" into the workspace folder; if this work no longer covers it, `aidlc engine intent remove-repo backend`',
+        "fix",
+        "`aidlc engine intent remove-repo backend`",
+      ],
+      [
+        "This project is in an iCloud Drive folder; sync can change files AI-DLC checks",
+        "label",
+        "iCloud Drive",
+      ],
+      ["move it out of the synced folder or pause sync for it", "fix", "同期を一時停止"],
+      [
+        "do what the row says for each file, then run `bun .claude/tools/aidlc.ts knowledge sync`",
+        "fix",
+        "`bun .claude/tools/aidlc.ts knowledge sync`",
+      ],
+      [
+        "State Version: 7 (AI-DLC brings this record up to 8 at its next step)",
+        "label",
+        "この記録を 8 に更新",
+      ],
+      [
+        "State Version: 8 (brought up from 7 on 2026-11-20; the record as it was is aidlc/original state.md)",
+        "label",
+        "`aidlc/original state.md`",
+      ],
+      [
+        "This plan was set up with a newer AI-DLC, and this computer has 2.11.5. To carry on: `aidlc update`, then `aidlc config --harness claude --yes` in this project.",
+        "fix",
+        "`aidlc update`",
+      ],
+      [
+        "This plan was set up with AI-DLC 2.12.0 or newer, and this project has AI-DLC 2.11.5, copied in by hand. To carry on, get the copy runtime of AI-DLC 2.12.0 or newer (aidlc-copy-runtime-<version>.tar.gz and its .sha256, from the releases on GitHub) into one folder, then run `bun .claude/tools/aidlc.ts config --harness claude --from <that file>` in this project.",
+        "fix",
+        "AI-DLC 2.12.0 以降",
+      ],
+      [
+        "This plan was set up with AI-DLC 2.12.0 or newer, and this project is pinned to AI-DLC 2.11.5 in .aidlc-version. To carry on, pin it to the release your teammate uses with `aidlc config --pin <that version> --yes`; the pin changes for everyone on the project.",
+        "fix",
+        "`.aidlc-version`",
+      ],
+      [
+        "This plan was set up with a newer AI-DLC, and this computer has 2.11.5 from Homebrew. To carry on: brew upgrade aidlc, then `aidlc config --harness claude --yes` in this project.",
+        "fix",
+        "`brew upgrade aidlc`",
+      ],
+      [
+        "This plan was set up with a newer AI-DLC, and this computer has 2.11.5 from Nix. To carry on: upgrade aidlc through Nix, then `aidlc config --harness claude --yes` in this project.",
+        "fix",
+        "Nix で `aidlc` を更新",
+      ],
+      [
+        "Plugin command: sample's command 'plan' is not added: AI-DLC's own plan command has that name.",
+        "label",
+        "AI-DLC 自身のコマンド",
+      ],
+      [
+        "Plugin command: sample's command 'plan' is not added: the plan plan has that name.",
+        "label",
+        "計画と同じ名前",
+      ],
+      [
+        "Plugin command: sample's command 'plan' is not added: the other plugin's command has that name.",
+        "label",
+        "プラグイン other",
+      ],
+      [
+        ".claude/settings.json is missing from this project, so Claude Code runs none of AI-DLC's hooks here. In a terminal in this folder, run `aidlc config --harness claude` to put back AI-DLC's hooks (your own hooks are kept), then exit Claude Code and start it again in this folder, and type /aidlc.",
+        "fix",
+        "`aidlc config --harness claude`",
+      ],
+      [
+        ".claude/settings.json in this project does not register AI-DLC's hooks, so Claude Code runs none of them here. In a terminal in this folder, run `bun .claude/tools/aidlc.ts config --harness claude --from <the runtime/claude root you copied from>` to put back AI-DLC's hooks (your own hooks are kept), then exit Claude Code and start it again in this folder, and type /aidlc.",
+        "fix",
+        "--from <the runtime/claude root you copied from>",
+      ],
+      [
+        "Claude Code cannot read this project's .claude/settings.json because it is not valid JSON, so it runs none of AI-DLC's hooks here. Correct the file, then exit Claude Code and start it again in this folder, and type /aidlc.",
+        "fix",
+        "有効な JSON",
+      ],
+      [
+        "This is expected before your first chat message here. If you already sent one in Kiro CLI, quit Kiro and start `kiro-cli --v3` again in this folder (if Kiro asks whether you trust this workspace and you know what is in this folder, choose 'Trust, continue'), then send a message and run doctor again. If you sent it in Kiro IDE, trust this folder there: choose Trust Folder & Continue when Kiro asks whether you trust it, or select Manage on the Restricted Mode banner, then Trust. Then run Developer: Reload Window from the Command Palette (Ctrl+Shift+P, or Cmd+Shift+P on macOS), send a message and run doctor again. If AI-DLC was installed while Kiro IDE was open, quit Kiro IDE fully and reopen it instead: it keeps the PATH it started with, so its hooks cannot find aidlc, and Reload Window does not change that.",
+        "fix",
+        "`kiro-cli --v3`",
+      ],
+      [
+        "run `aidlc config --force` to restore .kiro/agents/aidlc.json from the installed runtime (Kiro CLI (V2)) or run `aidlc config --force` to restore .kiro/agents/aidlc-aidlc.md from the installed runtime (Kiro IDE and Kiro CLI v3)",
+        "fix",
+        "Kiro CLI (V2) では",
+      ],
+      [
+        "restore .kiro/agents/aidlc.json from git, or re-copy `dist/kiro/.kiro/agents/aidlc.json` from the aidlc-workflows checkout (Kiro CLI (V2)) or restore .kiro/agents/aidlc-aidlc.md from git, or re-copy `dist/kiro-ide/.kiro/agents/aidlc-aidlc.md` from the aidlc-workflows checkout (Kiro IDE and Kiro CLI v3)",
+        "fix",
+        "`dist/kiro-ide/.kiro/agents/aidlc-aidlc.md`",
+      ],
+      [pluginMissing, "fix", "そのまま使える"],
+      [`${pluginMissing}; ${pluginMissing}`, "fix", "そのまま使える"],
+      [
+        `sample: rules missing from ${rulePath}; sample: rules in ${rulePath} differ from the plugin's; other: rules in ${rulePath} cannot be read (EACCES) - correct any sidecar or target issue named above, then re-run \`/aidlc plugin sync\` (or \`aidlc engine plugin sync\` with the plugin root environment set). Hook-carrying hosts retry sync on the next session start.`,
+        "fix",
+        "プラグインルートを示す環境変数",
+      ],
+      [
+        `sample: stage measure; sample: rules in ${rulePath} cannot be read (${rulePath}: unpaired plugin fragment for sample) - correct any sidecar or target issue named above, then re-run \`aidlc compose sample\`. Hook-carrying hosts retry sync on the next session start.`,
+        "fix",
+        "開始・終了マーカーが対になっておらず",
+      ],
+    ];
+    for (const [source, kind, expected] of rows) {
+      expect(translateDoctorText(source, kind), source).toContain(expected);
+    }
+  });
+
+  it("translates every product and path-list shape in the untracked setup warning", () => {
+    for (const product of [
+      "Claude Code",
+      "Cursor",
+      "Codex CLI",
+      "GitHub Copilot",
+      "opencode",
+      "Kiro CLI",
+      "Kiro",
+    ]) {
+      for (const paths of [
+        ".gitignore",
+        ".claude/ and .gitignore",
+        ".vscode/settings.json, .github/ and .gitignore",
+      ]) {
+        const source = `git does not track AI-DLC's setup for ${product} in this project yet: ${paths}. Commit them so teammates who use ${product} get the same setup.`;
+        expect(translateDoctorText(source, "label")).toBe(
+          `このプロジェクトの ${product} 用 AI-DLC 設定は、まだ git で追跡されていません（\`${paths}\`）。${product} を使うチームメンバーにも同じ設定が届くよう、これらをコミットしてください。`,
+        );
+      }
+    }
+  });
+
+  it("translates unread document groups with punctuation and escaped quotes in names", () => {
+    const header =
+      "Documents AI-DLC's knowledge base cannot read yet in aidlc/spaces/default/knowledge/documents/: ";
+    const sentences = [
+      [
+        String.raw`"first. \"and\" next.md" is not in the knowledge base yet.`,
+        "まだ登録されていません",
+      ],
+      ['"a.md", "b.md" and "c.md" changed since they were added.', "登録後に変更"],
+      [
+        'The knowledge base has no reader for "story.epub": save it as .md, .txt or .csv beside it.',
+        "`.csv`",
+      ],
+      [
+        '"report.xlsx" was added before AI-DLC could read Word, Excel and HTML files.',
+        "Word、Excel、HTML",
+      ],
+      ['"paper.pdf" was added before AI-DLC could read a PDF without pdftotext.', "`pdftotext`"],
+      [
+        'The program set up to read "paper-a.pdf" and "paper-b.pdf" is not installed on this computer: install it, or save each as .md beside the original.',
+        "プログラムをインストール",
+      ],
+      ['"broken.docx" could not be read: save it again, or as .md beside it.', "保存し直す"],
+      [
+        '"scan1.pdf" and 2 more have no text to read, as with a scanned page: save a text version as .md beside each.',
+        '"scan1.pdf" ほか 2 件',
+      ],
+    ] as const;
+    const source = header + sentences.map(([sentence]) => sentence).join(" ");
+    const translated = translateDoctorText(source, "label");
+    for (const [, expected] of sentences) expect(translated).toContain(expected);
+    expect(translated).toContain(String.raw`"first. \"and\" next.md"`);
+    expect(translateDoctorText(source + " Unknown reason.", "label")).toBeNull();
+  });
+
+  it("keeps native and copy-channel commands in the 2.11.5 remedies", () => {
+    for (const invoke of ["aidlc", "bun .claude/tools/aidlc.ts"]) {
+      const remedies = [
+        [`Run ${invoke} config flags again to reapply the recorded default scope.`, "config flags"],
+        [`Restore .claude/settings.json, then rerun ${invoke} config flags.`, "config flags"],
+        [
+          `Install the plugin or rerun ${invoke} config project with the installed plugin set.`,
+          "config project",
+        ],
+        [`Repair .mcp.json, then rerun ${invoke} config project.`, "config project"],
+        [
+          `Run ${invoke} config project --mcp defaults to reapply consented entries.`,
+          "config project --mcp defaults",
+        ],
+        [
+          `Run ${invoke} config project --mcp none to remove framework-owned MCP entries.`,
+          "config project --mcp none",
+        ],
+        [
+          `Run ${invoke} config providers again to reapply the recorded answer to .claude/settings.json.`,
+          "config providers",
+        ],
+        [
+          `Restore the selected harness configuration files, then rerun ${invoke} config providers.`,
+          "config providers",
+        ],
+        [
+          `run ${invoke} system workspace-sync, which adds "settings": { "chat.agent.maxRequests": 200 } to workspace.code-workspace, or add it yourself; below 100, VS Code stops a long stage to ask "Continue to iterate?" and the chat waits until someone answers`,
+          "system workspace-sync",
+        ],
+      ] as const;
+      for (const [source, command] of remedies) {
+        expect(translateDoctorText(source, "fix"), source).toContain(`\`${invoke} ${command}\``);
+      }
+    }
+  });
 });

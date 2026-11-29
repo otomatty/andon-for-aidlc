@@ -112,7 +112,7 @@ it("refuses an engine version that does not match the native projection", async 
   expect(execFile).not.toHaveBeenCalled();
 });
 
-it.each([["copilot", ".aidlc", "GitHub Copilot"], ["opencode", ".aidlc", "opencode"], ["kiro-ide", ".kiro", "Kiro IDE"]])("identifies source %s from metadata", async (distribution, id, label) => {
+it.each([["copilot", ".aidlc", "GitHub Copilot"], ["opencode", ".aidlc", "opencode"], ["kiro-ide", ".kiro", "Kiro"]])("identifies source %s from metadata", async (distribution, id, label) => {
   const data = path.join(root, id!, "tools/data");
   await mkdir(data, { recursive: true });
   await writeFile(path.join(data, "harness.json"), JSON.stringify({ schemaVersion: 1, distribution, harnessDir: id }));

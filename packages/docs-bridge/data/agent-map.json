@@ -1,5 +1,5 @@
 {
-  "sourceVersion": "aidlc 2.11.3 (State Version 8)",
+  "sourceVersion": "aidlc 2.11.5 (State Version 8)",
   "agents": {
     "orchestrator": {
       "displayName": "オーケストレータ",
@@ -34,12 +34,12 @@
     "aidlc-delivery-agent": {
       "displayName": "デリバリーエージェント",
       "description": "チーム編成・Bolt 順序・フェーズ引き継ぎを担うエンジニアリングマネジメント役。実行可能な配達計画を作ります。",
-      "markdown": "# デリバリーエージェント\n\n誰が・どの順で・どの単位（Bolt）で運ぶかを決める担当です。スコープと設計を、実行可能な配達計画に落とします。\n\n## 主な担当\n\n- Team Formation / Initiative Approval & Handoff / Delivery Planning\n\n## 初学者向けの読み方\n\n依存関係とリスクを踏まえた並びになっているか、引き継ぎに抜けがないかを確認してください。\n"
+      "markdown": "# デリバリーエージェント\n\n誰が・どの順で・どの単位（Bolt）で運ぶかを計画する担当です。担当の割り当ては予定で、誰が Unit を作るかは Construction の前の質問で人が決めます。スコープと設計を、実行可能な配達計画に落とします。\n\n## 主な担当\n\n- Team Formation / Initiative Approval & Handoff / Delivery Planning\n\n## 初学者向けの読み方\n\n依存関係とリスクを踏まえた並びになっているか、引き継ぎに抜けがないかを確認してください。\n"
     },
     "aidlc-developer-agent": {
       "displayName": "開発エージェント",
       "description": "コード生成・リバースエンジニアリング・データモデリングを担うシニア開発役。実装とコードベース分析を主導します。",
-      "markdown": "# 開発エージェント\n\n設計を本番品質のコードに落とす担当です。既存コードの深掘りスキャンや API／データモデルの具体化も行います。\n\n## 主な担当\n\n- Reverse Engineering（コードスキャン）/ Code Generation\n- Practices Discovery・User Stories への協力\n\n## 初学者向けの読み方\n\n実装差分が設計と対応しているか、テストや契約が受け入れ条件に結びついているかを見てください。\n\n## 2.11 からの既定\n\n協働エージェント（collaborators）は enterprise 以外のスコープで既定 off です。このため支援役としての参加は、enterprise スコープか `/aidlc --collaborators on` のときだけ行われます。\n"
+      "markdown": "# 開発エージェント\n\n設計を本番品質のコードに落とす担当です。既存コードの深掘りスキャンや API／データモデルの具体化も行います。\n\n## 主な担当\n\n- Reverse Engineering（コードスキャン）/ Code Generation\n- Practices Discovery・User Stories への協力\n\nCode Generation では、要件にも承認済みの計画にもないデータモデルの要素（テーブル・フィールドなど）を、先に計画へ加えてから実装します。\n\n## 初学者向けの読み方\n\n実装差分が設計と対応しているか、テストや契約が受け入れ条件に結びついているかを見てください。\n\n## 2.11 からの既定\n\n協働エージェント（collaborators）は enterprise 以外のスコープで既定 off です。このため支援役としての参加は、enterprise スコープか `/aidlc --collaborators on` のときだけ行われます。\n"
     },
     "aidlc-quality-agent": {
       "displayName": "品質エージェント",

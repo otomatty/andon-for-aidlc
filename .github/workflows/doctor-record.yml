@@ -13,6 +13,11 @@ name: doctor-record
 
 on:
   workflow_dispatch:
+    inputs:
+      accept_dependency_review:
+        description: "Record the new dependency contract after reviewing the diff and captures"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,11 +27,9 @@ jobs:
     uses: ./.github/workflows/doctor-contract.yml
 
   # No upstream executable runs in this job; it reads the captured text, and
-  # record-doctor-candidate.ts refuses any capture that does not pass the same
-  # checks as the capture job. It runs after a failed capture leg on purpose
-  # (that leg fails when fresh captures differ from the recorded ones, which is
-  # what a re-record replaces); --all-platforms refuses the run unless all
-  # three OS uploaded a checked capture.
+  # record-doctor-candidate.ts validates provenance and output before recording.
+  # The capture job also fails on review findings and differences from prior
+  # captures. --all-platforms requires uploads from all three OSes.
   record:
     needs: capture
     if: ${{ always() && !cancelled() && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main' }}
@@ -54,10 +57,15 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
           RUN_ID: ${{ github.run_id }}
+          ACCEPT_DEPENDENCY_REVIEW: ${{ inputs.accept_dependency_review }}
         run: |
           set -euo pipefail
           version=$(jq -r .sourceVersion docs/official-docs.manifest.json)
-          bun scripts/record-doctor-candidate.ts --all-platforms "$version" logs/doctor-captures/*
+          args=(--all-platforms)
+          if [ "$ACCEPT_DEPENDENCY_REVIEW" = true ]; then
+            args+=(--accept-dependency-review)
+          fi
+          bun scripts/record-doctor-candidate.ts "${args[@]}" "$version" logs/doctor-captures/*
           bun x --no-install oxfmt packages/vscode-extension/data/doctor-compatibility.json
           git add -- packages/vscode-extension/data/doctor-compatibility.json packages/vscode-extension/tests/fixtures/doctor/captured
           if git diff --cached --quiet; then

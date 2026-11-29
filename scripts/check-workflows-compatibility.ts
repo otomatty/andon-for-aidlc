@@ -1,44 +1,22 @@
 #!/usr/bin/env bun
 /** Offline release gate. The docs manifest is the only target-version authority. */
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkDoctorEvidence } from "./doctor-evidence.ts";
 import {
-  expectedSourceVersion,
+  parseAidlcVersion,
   parseAgentsDeclaration,
+  parseInstallerTarget,
   parseReadmeDeclaration,
   parseUpstreamStateVersion,
   parseWorkspaceStateVersions,
-} from "./check-workflows-drift.ts";
-import { checkDoctorEvidence } from "./doctor-evidence.ts";
-import { parseAidlcVersion } from "./sync-official-docs.ts";
+  type ReadText,
+  readFrom,
+  readStageCount,
+  workflowsTarget,
+} from "./lib/workflows-pin.ts";
 
-export type ReadText = (relativePath: string) => string;
-export const readFrom =
-  (root: string): ReadText =>
-  (file) =>
-    readFileSync(path.join(root, file), "utf8");
-
-/** Required declarations never silently disappear when a source file is reformatted. */
-export function workflowsTarget(read: ReadText) {
-  const manifest = JSON.parse(read("docs/official-docs.manifest.json"));
-  if (!/^\d+\.\d+\.\d+$/.test(manifest.sourceVersion ?? "")) {
-    throw new Error("manifest: sourceVersion must be a stable release");
-  }
-  if (!/^[a-f0-9]{40}$/.test(manifest.upstreamSha ?? "")) {
-    throw new Error("manifest: upstreamSha must be a full commit SHA");
-  }
-  const stateVersion = parseUpstreamStateVersion(read(".claude/tools/aidlc-lib.ts"));
-  if (stateVersion === null) throw new Error("Claude engine State Version is missing");
-  const version: string = manifest.sourceVersion;
-  const upstreamSha: string = manifest.upstreamSha;
-  return {
-    version,
-    upstreamSha,
-    stateVersion,
-    sourceVersion: expectedSourceVersion(version, stateVersion),
-  };
-}
+export { type ReadText, readFrom, workflowsTarget } from "./lib/workflows-pin.ts";
 
 export function checkMetadata(read: ReadText): string[] {
   const errors: string[] = [];
@@ -55,6 +33,7 @@ export function checkMetadata(read: ReadText): string[] {
   };
   try {
     const target = workflowsTarget(read);
+    verify(".aidlc-version", () => equal(read(".aidlc-version").trim(), target.version));
     const json = (file: string) => JSON.parse(read(file));
     for (const field of ["sourceVersion", "upstreamSha"] as const) {
       verify(`docs index ${field}`, () =>
@@ -89,9 +68,7 @@ export function checkMetadata(read: ReadText): string[] {
     }
     verify("installer target", () =>
       equal(
-        /WORKFLOWS_TARGET_VERSION\s*=\s*["']([^"']+)["']/.exec(
-          read("packages/shared-types/src/workflows-management.ts"),
-        )?.[1],
+        parseInstallerTarget(read("packages/shared-types/src/workflows-management.ts")),
         target.version,
       ),
     );
@@ -100,7 +77,7 @@ export function checkMetadata(read: ReadText): string[] {
       equal(state?.current, target.stateVersion);
       equal(state?.supported.includes(target.stateVersion), true);
     });
-    const stages = json(".claude/tools/data/stage-graph.json").length;
+    const stages = readStageCount(read);
     verify("AGENTS declaration", () => {
       const declared = parseAgentsDeclaration(read("AGENTS.md"));
       equal(declared.version, target.version);

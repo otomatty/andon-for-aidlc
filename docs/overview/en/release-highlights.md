@@ -1,6 +1,51 @@
 # aidlc-workflows release highlights
 
-This guide summarizes selected improvements from the upstream CHANGELOG. [All releases](changelog.md) includes the complete entries, with fixes and upgrade instructions, from the bundled source revision.
+This guide summarizes selected improvements from the upstream CHANGELOG. The latest release notes are [2.11.5](releases/2.11.5.md), following [2.11.4](releases/2.11.4.md). [All releases](changelog.md) includes the complete entries, with fixes and upgrade instructions, from the bundled source revision.
+
+## 2.11.5
+
+[2.11.5, released November 25, 2026](releases/2.11.5.md), retains State Version 8 and the 33-stage base graph.
+
+| Area | What changed |
+| --- | --- |
+| Plan questions and approvals | Reply with the plan name or say “go ahead” in your own words, even from another chat. The request starts with the settings you supplied. Asking for a fix and to go on takes one approval. A combined gate shows open findings from every stage it covers. |
+| Setup and updates | An older `aidlc config` leaves a project set up on a newer release untouched, exits 5 and points to the update. Opening work set up on a newer release also gives update instructions. First setup in a Git repository lists the files to commit for the team. |
+| Team Units | `/aidlc unit pin` checks for conflicts with main before showing the merge question. If there is a conflict, it lists the affected files and the steps to resolve it. |
+| Mockups and Unit planning | Refined Mockups runs for projects with a UI on classic and workshop plans. Units Generation reads the mockups and flags stories no Unit exposes and screens no Unit builds. |
+| Implementation and checkpoints | The developer builds from the whole approved code plan. Files brought in by a teammate's commit via `git pull` are excluded from the build changes. A Unit checkpoint shows unresolved findings from earlier stages and accepts “Approve it as it is” for eligible failed checks. |
+| Knowledge base | HTML pages are read as text, with tables converted to Markdown. Previously added pages are read again on the next `/aidlc knowledge sync`. |
+
+Changes that affect scripts are listed below. See the [2.11.5 release notes](releases/2.11.5.md#script-compatibility) for conditions and exit codes.
+
+- An older `aidlc config` exits 5 without changing a project set up on a newer release.
+- `aidlc unit pin` exits 1 for a Unit that conflicts with main. With Git older than 2.38, the check still happens at land.
+- Help for `aidlc system workspace-sync` only prints usage. The command rejects unknown flags and words. `aidlc engine worktree purge`, `restore`, `list` and `info` also reject stray words.
+- On Claude Code and Codex CLI, `aidlc engine plugin sync` exits 0 in a project with no installed plugins and nothing composed.
+- `aidlc doctor --json` and `--quiet` can count more warnings, and `status` can become `warning`. On Kiro, `aidlc config models --quiet` adds model warning lines, and `--json` adds `agentModels`.
+
+Andon targets 2.11.5 for installs and updates. It uses the new harness names in the Kiro setup, update and rollback commands, with “Kiro” and “Kiro CLI (V2)” as the display names. Review status and progress reflect jumps that preserve team Unit work and reopens that include skipped stages. Unit diaries are excluded from artifact counts. When opened in a Git worktree, Andon follows the main checkout's space and work. The new Doctor diagnostics are available in Japanese.
+
+## 2.11.4
+
+[2.11.4, released November 13, 2026](releases/2.11.4.md), retains State Version 8 and the 33-stage base graph.
+
+| Area | What changed |
+| --- | --- |
+| Kiro | `aidlc config --harness kiro` sets up one harness for Kiro IDE and Kiro CLI on the v3 engine. Use `--harness kiro-v2` for Kiro CLI on the V2 engine. `kiro-ide` still works. `aidlc config --yes` refreshes the harness the project already uses. |
+| Team handovers | Sharing with `/aidlc unit share`, claiming a Unit, committing and publishing an approved Unit, and the lead's review, merge and push each take one question at the handover. The integration branch comes from a `- **Integration branch**: <name>` line under Way of Working. |
+| Knowledge base and Inception | The knowledge base reads Word, Excel and PDF files without extra tools. Inception puts questions that the documents already answer into one first question for confirmation or correction, with each answer, source and a short quote. |
+| Plans, rules and implementation | The `infra` plan runs 15 stages, including Code Generation and Build and Test. The Practices Discovery gate shows which rules approval adds to `project.md`. A code plan uses an `Adds:` line for a new table or field that no requirement calls for. |
+| Unit records and troubleshooting | Each Unit's diary lives at `construction/<unit>/<stage>/memory.md`. `/aidlc-issue-report` gathers run records locally with sensitive details replaced. |
+
+Changes that affect scripts are listed below. See the [2.11.4 release notes](releases/2.11.4.md#script-compatibility) for details.
+
+- Pass `--harness kiro-v2` for Kiro CLI (V2). The stored ID `kiro` still means Kiro CLI (V2). Use `--harness kiro-ide` when refreshing Kiro from a copy of 2.11.3 or earlier. `aidlc plugin build kiro` builds for the shared Kiro harness.
+- A `copilot -p` job that allows or denies AI-DLC commands by name uses `shell(.aidlc/bin/aidlc-engine)`.
+- Before running `aidlc unit` without an agent, add the `Integration branch` line to `team.md` or `project.md`. Unit commands handle help and unknown arguments explicitly. Pin and land fail if dependencies have yet to land on main, and pin JSON returns `evidence.reviewers_approved_over_concerns` as an array of `{stage, findings}` objects.
+- `aidlc system rollback` and `aidlc system versions install` and `prune` take no action for help or unknown flags. Help for `aidlc engine runtime` and `aidlc engine plugin list|sync` also prints usage only.
+- `aidlc engine intent add-repo` requires `--url` or a `repos.json` entry for an unlisted repository that is absent locally. `aidlc engine knowledge onboard` handles every supplied path, exits nonzero if the batch exceeds the limit or adds nothing, and includes `not_added` in JSON.
+- Unattended runs hold system package installs that no approved plan names on finished or archived work too. The `infra` plan grows from 13 stages to 15.
+- Workflow warnings can set `status` to `warning` in `aidlc doctor --json`, appear in `data.checks` and count toward `--quiet`. `aidlc engine gen runners --check` fails for a missing Reverse Engineering runner and passes for a project's own skill on a disabled stage.
 
 ## 2.11.3
 
@@ -79,7 +124,7 @@ Refresh between workflows. Run `aidlc update`, then `aidlc config --yes` and `ai
 | [2.8.2](releases/2.8.2.md) | Wave stages reject serial Unit start, pause, and resume | The engine preserves state and audit and directs callers to `unit complete --wave`; switching back to unit-major leaves remaining units completable |
 | [2.8.1](releases/2.8.1.md) | Fix native setup defaults, same-version updates, and Cursor/Copilot hook routing | Enter accepts setup defaults, current installs pass integrity checks under normal umasks, and native hook adapters receive the right arguments and emit valid Cursor allow responses |
 
-The [2.8.6 entry](releases/2.8.6.md) is retained upstream as superseded development history. No 2.8.6 release was published; 2.8.2 was the intended release at that time. The current bundled target is 2.11.1.
+The [2.8.6 entry](releases/2.8.6.md) is retained upstream as superseded development history. No 2.8.6 release was published; 2.8.2 was the intended release at that time. The current bundled target is 2.11.5.
 
 ## 2.8.0
 

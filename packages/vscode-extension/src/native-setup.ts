@@ -5,10 +5,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { canonicalPathSync } from "@andon/core-utils";
-import { WORKFLOWS_TARGET_VERSION } from "@andon/shared-types";
+import { harnessArgFor, WORKFLOWS_TARGET_VERSION } from "@andon/shared-types";
 import { type NativeDoctorReport, parseDoctorOutput } from "./doctor-output.ts";
 import { CODEX_GIT_REQUIRED, isGitRepository } from "./git-prerequisite.ts";
-import type { HarnessId } from "./harness-detect.ts";
+import { HARNESS_LABELS, type HarnessId } from "./harness-detect.ts";
 import { configProblems, NativeConfigConflict } from "./workflows-conflicts.ts";
 import {
   inspectProjectPin,
@@ -586,6 +586,35 @@ export type ConfigureNativeOptions = {
   sourceRoot?: string;
 };
 
+function readConfigResponse(
+  result: ProcessResult,
+  command: string,
+  log: (message: string) => void,
+): { planToken?: unknown; distribution?: unknown } | undefined {
+  let response: {
+    ok?: unknown;
+    status?: unknown;
+    data?: { planToken?: unknown; distribution?: unknown; notes?: unknown };
+  } | null;
+  try {
+    response = JSON.parse(result.stdout);
+  } catch {
+    return undefined;
+  }
+  const data = response?.data;
+  if (Array.isArray(data?.notes)) {
+    for (const note of data.notes) {
+      if (typeof note === "string" && note.trim()) log(`${command} の注記: ${note}`);
+    }
+  }
+  if (result.code === 5 && response?.ok === true && response.status === "action-needed") {
+    throw new Error(
+      "プロジェクトの aidlc-workflows は、この PC の AI-DLC より新しいバージョンです。Andon と AI-DLC 本体を更新してください。",
+    );
+  }
+  return data;
+}
+
 /**
  * 設定計画を確認して適用し、適用後の診断結果を返す。previewOnly では適用も診断もしない。
  * ログには診断の要約を送り、呼び出し元の画面は doctorReport または details を表示する。
@@ -611,7 +640,14 @@ export async function configureNative(
     checkCurrent();
     if (!gitReady) throw new Error(CODEX_GIT_REQUIRED);
   }
-  const args = ["config", "--project-dir", root, "--harness", harness];
+  // Top-level config parses --harness in the executable we invoke, even in a pinned project.
+  const args = [
+    "config",
+    "--project-dir",
+    root,
+    "--harness",
+    harnessArgFor(harness, install.version),
+  ];
   if (options.sourceRoot) args.push("--from", options.sourceRoot);
   switch (mcp) {
     case "preserve":
@@ -637,13 +673,23 @@ export async function configureNative(
       signal,
     );
     checkCurrent();
+    const data = readConfigResponse(preview, "aidlc config --dry-run", log);
     if (preview.code !== 0) {
-      const problems = configProblems(preview.stdout, harness);
+      const problems = configProblems(preview.stdout, harness, install.version);
       if (problems.length) throw new NativeConfigConflict(problems);
       throw new Error(resultMessage(preview));
     }
-    const plan: unknown = JSON.parse(preview.stdout.trim());
-    const previewToken = (plan as { data?: { planToken?: unknown } })?.data?.planToken;
+    const distribution = data?.distribution;
+    if (distribution !== undefined && distribution !== harness) {
+      const label =
+        typeof distribution === "string" && Object.hasOwn(HARNESS_LABELS, distribution)
+          ? HARNESS_LABELS[distribution as HarnessId]
+          : "別のツール";
+      throw new Error(
+        `${HARNESS_LABELS[harness]} を設定しようとしましたが、AI-DLC は ${label} として設定しようとしました。プロジェクトは変更していません。`,
+      );
+    }
+    const previewToken = data?.planToken;
     if (typeof previewToken !== "string" || previewToken.length === 0)
       throw new Error("設定計画を取得できませんでした。");
     token = previewToken;
@@ -662,6 +708,7 @@ export async function configureNative(
     signal,
   );
   checkCurrent();
+  readConfigResponse(applied, "aidlc config --plan-token", log);
   log(resultMessage(applied));
   if (applied.code !== 0) throw new Error(resultMessage(applied));
   for (const line of configChangeLines(applied.stdout)) log(line);

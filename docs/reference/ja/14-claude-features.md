@@ -138,11 +138,11 @@ aidlc/spaces/<active-space>/memory/
 
 ### The Learning Loop
 
-ルールファイルは静的ではありません。ラーニングループは、ワークフロー内の訂正を次回の常設ルールへ変えます。役割分担は意図的です。LLM はステージ実行中に観察をステージの `memory.md` 日記へ書き（Interpretations / Deviations / Tradeoffs / Open questions）、オーケストレータが後で取り込み時の比較をします。候補抽出と永続は決定論ツール、選択と衝突処置は人の判断です:
+ルールファイルは静的ではありません。ラーニングループは、ワークフロー内の訂正を次回も適用するルールに変えます。LLM はステージ実行中に `memory.md` の日記（Interpretations / Deviations / Tradeoffs / Open questions）を記録し、本人の言葉から次回にも当てはまる訂正を読み取ります。保存するプラクティスを対応する見出しに割り当て、取り込み時の比較も行います。質問の出力と保存は決定論的なツールが担当し、訂正を残すかどうかや、矛盾をどう処理するかは人が決めます。
 
-1. **日記（LLM）。** ステージ中、観察はインテントのレコードディレクトリ `<record>/<phase>/<stage>/memory.md`（`<record>/` = `aidlc/spaces/<space>/intents/<YYMMDD>-<label>/`）に積み上がる。
-2. **提示（ツール）。** 承認ゲートで `aidlc engine learnings surface` が日記を読み、構造化した候補を出す — LLM は再パースも分類もしない。
-3. **確認（人）。** コンダクターが候補を描く。残すものを選び、自由文追加では行き先を導く見出しを 1 つ選ぶ。
+1. **日記（LLM）。** ステージの実行中、観察はインテントのレコードディレクトリ内の `<record>/<phase>/<stage>/memory.md` に蓄積されます。Unit 単位のステージでは、各 Unit の `<record>/construction/<unit>/<stage>/memory.md` に蓄積されます（`<record>/` = `aidlc/spaces/<space>/intents/<YYMMDD>-<label>/`）。
+2. **提示（ツール）。** 次回にも当てはまる本人の訂正について、`aidlc engine learnings surface --slug <stage> --correction '<your change>'` が訂正ごとに `You asked me to <your change>. Keep that for next time?` と尋ねます。訂正 1 件につき `--correction` か、その代わりに `--correction-file` を 1 つ指定します。本人が直接保存を頼んだメモは訂正を指定せずに提示し、保存するかどうかは尋ねません。訂正も保存するメモもなければ、この手順は実行しません。日記を保存候補として提示することはありません。
+3. **確認（人）。** 質問への回答は **Yes, for this project**、**Yes, for the team**、**No** のいずれかです。ファイルや見出しは選ばず、コンダクターがプラクティスを該当の見出しに割り当てます。この手順をいつどこで実行するか（Unit ゲート、チェックポイント、承認時に添えたメモ）は [ステージプロトコル](04-stage-protocol.md) を参照してください。
 4. **入場検査（オーケストレータ LLM）。** オーケストレータは残した各学びを `org.md` の一致する節と比べる。矛盾は直す / 飛ばす / エスカレートするよう提示する。
 5. **永続（ツール）。** `aidlc engine learnings persist --slug <stage> --selections-json <selections_file>` は結果の選択を、`surface` が示した `selections_file` からだけ読み（それ以外のパスは拒否します）、`org.md` は読まずに、確認した各学びをプラクティスとして日付付きエントリで `aidlc/spaces/<active-space>/memory/{project,team}.md` へ書き、センサー結びの学びでは、マニフェストとステージ `sensors:` 取り込みを 1 つのロックしたトランザクション内で入れる。`RULE_LEARNED` / `SENSOR_PROPOSED` を出す。
 
@@ -358,7 +358,7 @@ MCP のアクセス制御で押さえるべき制約は次のとおりです。*
 2a. SessionStart hook fires      (settings.json -- if session resume)
 3.  memory/ rules load            (every conversation)
 4.  SKILL.md activates           (skill invocation -- the conductor)
-5.  Conductor calls the engine   (`aidlc-orchestrate next $ARGUMENTS`)
+5.  Conductor calls the engine   (`aidlc-orchestrate next --entry`; the engine reads the typed line, `feature`, from its own record)
 6.  Engine reads state + graph   (decides the move, emits a typed directive)
 7.  Conductor acts on directive  (run-stage: load agent .md + knowledge, run the body)
 8.  Stage executes               (stage work)

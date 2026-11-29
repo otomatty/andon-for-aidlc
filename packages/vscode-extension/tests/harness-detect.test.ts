@@ -74,17 +74,17 @@ describe("detectHarnesses", () => {
     expect(found.aidlcDirCollision).toBe(true);
   });
 
-  it("detects Codex, Kiro CLI, and Kiro IDE from official markers", () => {
+  it("detects Codex, Kiro CLI (V2), and Kiro from official markers", () => {
     const codex = tempDir();
     touch(codex, join(".codex", "tools", "aidlc-version.ts"));
     expect(detectHarnesses(codex).harnesses.map((h) => h.id)).toEqual(["codex"]);
 
     const kiro = tempDir();
     mkdirSync(join(kiro, ".kiro", "skills", "aidlc"), { recursive: true });
-    expect(detectHarnesses(kiro).harnesses.map((h) => h.id)).toEqual(["kiro"]);
+    expect(detectHarnesses(kiro).harnesses).toEqual([{ id: "kiro", label: "Kiro CLI (V2)" }]);
 
     const ide = tempDir();
     touch(ide, join(".kiro", "steering", "aidlc-active-memory.md"));
-    expect(detectHarnesses(ide).harnesses.map((h) => h.id)).toEqual(["kiro-ide"]);
+    expect(detectHarnesses(ide).harnesses).toEqual([{ id: "kiro-ide", label: "Kiro" }]);
   });
 });

@@ -21,7 +21,8 @@
  *     installed extension showing "unsupported".
  *   - `packages/docs-bridge/data/bridge-map.json` — one hand-written Japanese
  *     entry per stage. A stage upstream added has no entry; one it removed
- *     leaves a dead one, and `tests/data-lint.test.ts` pins the count.
+ *     leaves a dead one. The data-lint suite checks stage keys against the
+ *     bundled graph.
  *   - `packages/docs-bridge/data/agent-map.json` — the same, per agent.
  *   - `packages/docs-bridge/data/artifact-map.json` — the per-artifact
  *     descriptions. Derived, not written: `sync-official-docs.ts` regenerates it
@@ -42,7 +43,27 @@ import path from "node:path";
 import { inlineCode } from "../packages/official-docs/src/diff-report.ts";
 import { MAPPED_STAGE_SLUGS } from "../packages/official-docs/src/stage-map.ts";
 import { compareSemver, parseSemver } from "../packages/vscode-extension/src/update-release.ts";
-import { parseAidlcVersion } from "./sync-official-docs.ts";
+import {
+  type AgentsDeclaration,
+  expectedSourceVersion,
+  parseAidlcVersion,
+  parseAgentsDeclaration,
+  parseInstallerTarget,
+  parseReadmeDeclaration,
+  parseUpstreamStateVersion,
+  parseWorkspaceStateVersions,
+  type ReadmeDeclaration,
+} from "./lib/workflows-pin.ts";
+
+export {
+  type AgentsDeclaration,
+  type ReadmeDeclaration,
+  expectedSourceVersion,
+  parseAgentsDeclaration,
+  parseReadmeDeclaration,
+  parseUpstreamStateVersion,
+  parseWorkspaceStateVersions,
+} from "./lib/workflows-pin.ts";
 
 /** Where upstream records the framework version, relative to the checkout root. */
 const UPSTREAM_VERSION_REL = path.join("dist", "claude", ".claude", "tools", "aidlc-version.ts");
@@ -61,7 +82,6 @@ const INSTALL_TARGET_REL = "packages/shared-types/src/workflows-management.ts";
 const DOCTOR_OUTPUT_REL = "packages/vscode-extension/data/doctor-compatibility.json";
 const BRIDGE_MAP_REL = path.join("packages", "docs-bridge", "data", "bridge-map.json");
 const AGENT_MAP_REL = path.join("packages", "docs-bridge", "data", "agent-map.json");
-const DATA_LINT_REL = path.join("packages", "docs-bridge", "tests", "data-lint.test.ts");
 
 /**
  * Repo-authored, NOT a copy of upstream's `dist/cursor/AGENTS.md` — so the
@@ -79,11 +99,6 @@ const AGENTS_MD_REL = "AGENTS.md";
  */
 export const LOCAL_ONLY_AGENTS: ReadonlySet<string> = new Set(["orchestrator"]);
 
-const STATE_VERSION_RE = /export\s+const\s+CURRENT_STATE_VERSION\s*=\s*(["'])(\d+)\1/;
-const WORKSPACE_CURRENT_RE = /export\s+const\s+CURRENT_STATE_VERSION\s*=\s*(\d+)/;
-const WORKSPACE_SUPPORTED_RE = /export\s+const\s+SUPPORTED_STATE_VERSIONS\s*=\s*\[([^\]]*)\]/;
-const DATA_LINT_COUNT_RE = /expect\(stageEntries\)\s*\.toHaveLength\(\s*(\d+)\s*\)/;
-
 /**
  * Also repo-authored, and the first thing a human (or an agent asked to bring
  * this repository up to a new framework revision) reads. It carried the
@@ -93,33 +108,6 @@ const DATA_LINT_COUNT_RE = /expect\(stageEntries\)\s*\.toHaveLength\(\s*(\d+)\s*
  * own.
  */
 const README_REL = "README.md";
-
-// Prose, so each fact is matched on its own rather than as one sentence
-// shape: a reworded paragraph should still be checked, not silently skipped.
-const AGENTS_VERSION_RE = /AI-DLC Workflows\s+\*{0,2}(\d+\.\d+\.\d+)/;
-const AGENTS_STATE_VERSION_RE = /State Version\s+\*{0,2}(\d+)/;
-const AGENTS_STAGES_RE = /\*{0,2}(\d+)\*{0,2}\s+stages/;
-
-/**
- * The one README line that states the pin outright. Anchored on the phrase
- * rather than a line number or an HTML comment: a marker nobody can see is a
- * marker the next editor deletes, and this line is meant to be read.
- *
- * The line must BEGIN with the bolded phrase. Matching it anywhere on a line
- * also matched the README's own table row describing this check, which carries
- * no version -- so deleting the real declaration left the check reading that
- * row, reporting a stale pin instead of the missing declaration it should have.
- */
-const README_DECLARATION_RE = /^\*\*対応 aidlc-workflows バージョン.*$/m;
-/**
- * Every `aidlc-workflows <semver>` mention anywhere in the README. The
- * declaration alone is not enough: the version was also stated in the opening
- * summary and in the prerequisites list, and all three drifted together. The
- * State Version and stage count are deliberately NOT scanned file-wide -- the
- * prerequisites legitimately name State Version 7 as read-compatible, so a
- * whole-file scan for those two would report a stale pin that is not one.
- */
-const README_VERSION_RE = /aidlc-workflows\s*\*{0,2}(\d+\.\d+\.\d+)/g;
 
 export type Severity = "blocking" | "advisory";
 
@@ -151,136 +139,11 @@ export type WorkspaceFacts = {
   agents: string[];
   agentSourceVersion: string | null;
   mappedStageSlugs: string[];
-  dataLintStageCount: number | null;
   /** What `AGENTS.md` tells an agent session it is operating on. */
   agentsDeclaration: AgentsDeclaration;
   /** What `README.md` tells a reader this repository supports. */
   readmeDeclaration: ReadmeDeclaration;
 };
-
-/** Upstream's `CURRENT_STATE_VERSION` is a *string* literal; ours is a number. */
-export function parseUpstreamStateVersion(source: string): number | null {
-  const raw = STATE_VERSION_RE.exec(source)?.[2];
-  if (raw === undefined) return null;
-  const value = Number(raw);
-  return Number.isSafeInteger(value) ? value : null;
-}
-
-/**
- * This repository's own constants, which are numeric and plural: one current
- * version plus the set the reader parser still accepts. Returns null rather
- * than a partial reading -- a half-parsed set would silently narrow what the
- * check thinks is supported.
- */
-export function parseWorkspaceStateVersions(
-  source: string,
-): { current: number; supported: number[] } | null {
-  const currentRaw = WORKSPACE_CURRENT_RE.exec(source)?.[1];
-  const supportedRaw = WORKSPACE_SUPPORTED_RE.exec(source)?.[1];
-  if (currentRaw === undefined || supportedRaw === undefined) return null;
-  const current = Number(currentRaw);
-  if (!Number.isSafeInteger(current)) return null;
-  const supported: number[] = [];
-  for (const piece of supportedRaw.split(",")) {
-    const trimmed = piece.trim();
-    if (trimmed === "") continue;
-    const value = Number(trimmed);
-    if (!Number.isSafeInteger(value)) return null;
-    supported.push(value);
-  }
-  if (supported.length === 0) return null;
-  return { current, supported: [...supported].sort((a, b) => a - b) };
-}
-
-/**
- * The stage count `packages/docs-bridge/tests/data-lint.test.ts` pins. Matched
- * on `stageEntries` specifically, so the sibling assertion on `termEntries`
- * cannot be picked up by mistake.
- */
-export type AgentsDeclaration = {
-  version: string | null;
-  stateVersion: number | null;
-  stages: number | null;
-};
-
-/**
- * The three facts `AGENTS.md` states in prose. Each is independent: a missing
- * one reads as "not declared" and is simply not checked, so a rewording that
- * drops one fact never turns into a false finding about it.
- */
-export function parseAgentsDeclaration(source: string): AgentsDeclaration {
-  const number = (raw: string | undefined): number | null => {
-    if (raw === undefined) return null;
-    const value = Number(raw);
-    return Number.isSafeInteger(value) ? value : null;
-  };
-  return {
-    version: AGENTS_VERSION_RE.exec(source)?.[1] ?? null,
-    stateVersion: number(AGENTS_STATE_VERSION_RE.exec(source)?.[1]),
-    stages: number(AGENTS_STAGES_RE.exec(source)?.[1]),
-  };
-}
-
-export type ReadmeDeclaration = {
-  /** False when the README states no supported version at all. */
-  declared: boolean;
-  version: string | null;
-  stateVersion: number | null;
-  stages: number | null;
-  /**
-   * Every version named OUTSIDE the declaration line, distinct and sorted so
-   * the finding reads the same on every run. Compared against upstream by the
-   * caller rather than against the declaration: what matters is whether the
-   * README's prose matches the framework, and a declaration that states no
-   * version of its own has nothing to compare against.
-   */
-  otherVersions: string[];
-};
-
-/**
- * What `README.md` claims about the framework revision it targets. Unlike
- * `parseAgentsDeclaration`, a MISSING declaration is reported rather than
- * skipped: this check exists because the README's version claim went unchecked
- * for six minor versions, and a rewording that drops the line would otherwise
- * silently switch the check off again.
- */
-export function parseReadmeDeclaration(source: string): ReadmeDeclaration {
-  const number = (raw: string | undefined): number | null => {
-    if (raw === undefined) return null;
-    const value = Number(raw);
-    return Number.isSafeInteger(value) ? value : null;
-  };
-  const line = README_DECLARATION_RE.exec(source)?.[0] ?? null;
-  const version = line === null ? null : (/(\d+\.\d+\.\d+)/.exec(line)?.[1] ?? null);
-
-  const mentioned = new Set<string>();
-  for (const sourceLine of source.split("\n")) {
-    // The declaration states itself; it is checked field by field above.
-    if (line !== null && sourceLine === line) continue;
-    // The regex is /g and module-scoped, so lastIndex survives between calls;
-    // matchAll resets it for us rather than leaving the next caller to start
-    // mid-line.
-    for (const match of sourceLine.matchAll(README_VERSION_RE)) {
-      const found = match[1];
-      if (found !== undefined) mentioned.add(found);
-    }
-  }
-
-  return {
-    declared: line !== null,
-    version,
-    stateVersion: line === null ? null : number(/State Version\s+\*{0,2}(\d+)/.exec(line)?.[1]),
-    stages: line === null ? null : number(/\*{0,2}(\d+)\*{0,2}\s*ステージ/.exec(line)?.[1]),
-    otherVersions: [...mentioned].sort((a, b) => a.localeCompare(b)),
-  };
-}
-
-export function parseDataLintStageCount(source: string): number | null {
-  const raw = DATA_LINT_COUNT_RE.exec(source)?.[1];
-  if (raw === undefined) return null;
-  const value = Number(raw);
-  return Number.isSafeInteger(value) ? value : null;
-}
 
 /** Slugs are file basenames, one level below the phase directories. */
 export function readUpstreamStages(upstreamRoot: string): string[] {
@@ -323,11 +186,6 @@ export function diffSlugs(
       .filter((slug) => !up.has(slug) && !localOnly.has(slug))
       .sort((a, b) => a.localeCompare(b)),
   };
-}
-
-/** The `sourceVersion` string both docs-bridge maps are expected to carry. */
-export function expectedSourceVersion(version: string, stateVersion: number): string {
-  return `aidlc ${version} (State Version ${stateVersion})`;
 }
 
 function stringKeys(json: string, field: string): string[] | null {
@@ -398,9 +256,7 @@ export function readWorkspaceFacts(workspaceRoot: string): WorkspaceFacts {
   const targetFile = path.join(workspaceRoot, INSTALL_TARGET_REL);
   const doctorFile = path.join(workspaceRoot, DOCTOR_OUTPUT_REL);
   const installTargetVersion = existsSync(targetFile)
-    ? (/^export const WORKFLOWS_TARGET_VERSION\s*=\s*["']([^"']+)["']/m.exec(
-        readFileSync(targetFile, "utf8"),
-      )?.[1] ?? null)
+    ? parseInstallerTarget(readFileSync(targetFile, "utf8"), true)
     : null;
   let doctorSupportedVersions: string[] = [];
   if (existsSync(doctorFile)) {
@@ -429,11 +285,6 @@ export function readWorkspaceFacts(workspaceRoot: string): WorkspaceFacts {
 
   const agentsMdFile = path.join(workspaceRoot, AGENTS_MD_REL);
   const readmeFile = path.join(workspaceRoot, README_REL);
-  const dataLintFile = path.join(workspaceRoot, DATA_LINT_REL);
-  const dataLintStageCount = existsSync(dataLintFile)
-    ? parseDataLintStageCount(readFileSync(dataLintFile, "utf8"))
-    : null;
-
   return {
     installTargetVersion,
     doctorSupportedVersions,
@@ -444,7 +295,6 @@ export function readWorkspaceFacts(workspaceRoot: string): WorkspaceFacts {
     agents,
     agentSourceVersion: sourceVersionOf(agentJson),
     mappedStageSlugs: [...MAPPED_STAGE_SLUGS].sort((a, b) => a.localeCompare(b)),
-    dataLintStageCount,
     agentsDeclaration: parseAgentsDeclaration(
       existsSync(agentsMdFile) ? readFileSync(agentsMdFile, "utf8") : "",
     ),
@@ -478,7 +328,7 @@ export function buildFindings(upstream: UpstreamFacts, workspace: WorkspaceFacts
         severity: "advisory",
         title: "拡張の導入先が同期対象をカバーしていない",
         detail: `upstream ${upstream.version} / 導入先 ${workspace.installTargetVersion ?? "確認できない"}。docsのピンだけ上げるとGUI更新が拒否される場合があります。`,
-        action: `\`${INSTALL_TARGET_REL}\` の導入先を公開済みの対応版へ更新し、初期導入と既存環境の更新を検証する。`,
+        action: `\`${INSTALL_TARGET_REL}\` の導入先は、対象版の同期後に \`bun run stamp:workflows-pin\` で揃え、初期導入と既存環境の更新を検証する。`,
       });
     }
     const requiredVersions = [
@@ -542,21 +392,6 @@ export function buildFindings(upstream: UpstreamFacts, workspace: WorkspaceFacts
     });
   }
 
-  // The count is asserted separately from the entries, so a rename that adds
-  // and removes one stage leaves it correct while both findings above fire.
-  if (
-    workspace.dataLintStageCount !== null &&
-    workspace.dataLintStageCount !== upstream.stages.length
-  ) {
-    findings.push({
-      id: "data-lint-stage-count",
-      severity: "advisory",
-      title: "data-lint のステージ件数が upstream と一致していない",
-      detail: `upstream は ${upstream.stages.length} ステージ、\`${DATA_LINT_REL}\` は ${workspace.dataLintStageCount} 件を期待している。`,
-      action: `\`${DATA_LINT_REL}\` の \`toHaveLength(${workspace.dataLintStageCount})\` を ${upstream.stages.length} に更新する。`,
-    });
-  }
-
   const agents = diffSlugs(upstream.agents, workspace.agents, LOCAL_ONLY_AGENTS);
   if (agents.added.length > 0) {
     findings.push({
@@ -611,7 +446,7 @@ export function buildFindings(upstream: UpstreamFacts, workspace: WorkspaceFacts
       severity: "advisory",
       title: "AGENTS.md の宣言が upstream と一致していない",
       detail: declaredStale.join(" / "),
-      action: `\`${AGENTS_MD_REL}\` 冒頭の宣言を書き替える。このファイルは upstream の写しではなくリポジトリ所有なので、シェル同期では直りません。`,
+      action: `\`${AGENTS_MD_REL}\` 冒頭の宣言は、対象版の同期後に \`bun run stamp:workflows-pin\` で揃える。`,
     });
   }
 
@@ -662,7 +497,7 @@ export function buildFindings(upstream: UpstreamFacts, workspace: WorkspaceFacts
         severity: "advisory",
         title: "README.md の対応バージョンが upstream と一致していない",
         detail: readmeStale.join(" / "),
-        action: `\`${README_REL}\` の宣言行を \`**対応 aidlc-workflows バージョン: ${upstream.version}**（State Version **${upstream.stateVersion}** / **${upstream.stages.length}** ステージ）\` の形で 3 項目そろえ、本文中の \`aidlc-workflows <版数>\` の記述も ${upstream.version} に揃える。このファイルは upstream の写しではなくリポジトリ所有なので、どちらの同期でも直りません。`,
+        action: `対象版の同期後に \`bun run stamp:workflows-pin\` を実行し、\`${README_REL}\` の宣言行と本文の版表記を揃える。宣言行に不足する項目がある場合は追記する。`,
       });
     }
   }
@@ -682,7 +517,8 @@ export function buildFindings(upstream: UpstreamFacts, workspace: WorkspaceFacts
             `\`${rel}\` = \`${rel === BRIDGE_MAP_REL ? workspace.bridgeSourceVersion : workspace.agentSourceVersion}\``,
         )
         .join(" / ")}。`,
-      action: "内容を確認したうえで `sourceVersion` を新しいピンに書き替える。",
+      action:
+        "マップの内容を確認し、対象版の同期後に `bun run stamp:workflows-pin` で `sourceVersion` を揃える。",
     });
   }
 

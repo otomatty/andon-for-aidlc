@@ -792,6 +792,22 @@ describe("skeletonCheckpointCleared", () => {
       ]),
     ).toBe(true);
   });
+
+  it.each(["build-and-test", "units-generation"])(
+    "keeps a cleared skeleton checkpoint across a kept jump to %s",
+    (target) => {
+      const stageOrder = ["units-generation", ...PER_UNIT_STAGES, "build-and-test"];
+      expect(
+        skeletonCheckpointCleared(
+          [
+            gateEvent("GATE_APPROVED", 10, skeleton),
+            gateEvent("STAGE_JUMPED", 20, { Target: target, "Unit Work": "kept" }),
+          ],
+          { stageOrder },
+        ),
+      ).toBe(true);
+    },
+  );
 });
 
 describe("per-Unit stage names", () => {

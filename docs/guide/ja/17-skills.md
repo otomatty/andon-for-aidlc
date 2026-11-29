@@ -17,6 +17,7 @@
 - **セッションスキル** — `/aidlc-session-cost`、`/aidlc-replay`、`/aidlc-outcomes-pack`。ワークフローの読み取り専用ビュー。[セッション管理](11-session-management.md)。
 - **`/aidlc-compose`** — 適応コンポーザ。タスクを読み、それに合うステージを提案し、承認後はそれを独自のプランとして実行する。`/aidlc compose` と同じ。[The Adaptive Composer](05-scopes-and-depth.md#the-adaptive-composer)。
 - **`/aidlc-knowledge`** — DocumentKB。チーム自身の文書（PDF、Word、Markdown、プレーンテキスト）を、エージェントが引用できるスペース単位カタログに載せる。セッションスキルと同じくスタンドアロンだが読み書きあり。カタログを変え、文書監査イベントを出す（ワークフロー状態は触らない）。面は `/aidlc knowledge <verb>` と同じ。動詞は [CLI コマンド](12-cli-commands.md)。
+- **`/aidlc-issue-report`** — 実行中に問題が起きたときに使います。何が起きたか説明しきれなくても、AI-DLC と AI ツールがこのマシンに残した記録（監査記録の全行、状態、フックの稼働状況、doctor の所見、このプロジェクトに関するツール自身のチャットログのイベント）を、AI-DLC チームが分析できるよう 1 つのフォルダにまとめます。氏名、会社やプロジェクトの情報、あなたやエージェントが書いた内容はラベルに置き換えます。同じ値には同じラベルを付けるので、チームは繰り返しを把握できます。診断や送信は行いません。引き渡す前にフォルダを検査し、人、会社、マシンを識別できそうな値が残っていれば拒否します。概要を一度読み、渡してよいか答えるよう求めます。Codex では `$aidlc-issue-report` と入力し、ほかのハーネスでは issue report を作るよう頼むこともできます。[トラブルシューティング](15-troubleshooting.md) を参照してください。
 
 ランナーがすることは、すべて `/aidlc` にフラグを付けて届きます。ランナーは包装です。`/aidlc-bugfix` と打ち、`/` メニューに見えるのは使い勝手だけで、それ以上ではありません。ランナーを全部消してもショートカットが無くなるだけで、能力は `/aidlc` のフラグから残ります。
 
@@ -110,6 +111,7 @@
 | セッションビュー | `/aidlc-session-cost`、`/aidlc-replay`、`/aidlc-outcomes-pack` | 読み取り専用のワークフロー報告 | [セッション管理](11-session-management.md) |
 | コンポーザ | `/aidlc-compose` | タスク向けに作ったプランを提案し、承認後に実行する | `/aidlc compose` |
 | 文書ナレッジ | `/aidlc-knowledge` | チーム自身の文書を索引し読む（スペース単位 DocumentKB） | `/aidlc knowledge <verb>` |
+| 問題報告 | `/aidlc-issue-report` | 機微な情報を除いた、AI-DLC チームに渡す実行記録 | `/aidlc --doctor --export` を利用 |
 
 ライフサイクルで走らせられるステージには、ステージランナーが 1 つずつあります。一式を見るならスキルディレクトリを列挙します。`aidlc config` で Claude Code 向けにセットアップしたプロジェクトでは次のとおりです（短縮しています）。
 
@@ -129,7 +131,7 @@ aidlc-units-generation
 aidlc-user-stories
 ```
 
-全部で 42 項目です。`/aidlc`、30 のステージランナー、5 のスコープランナー、`/aidlc-init`、`/aidlc-compose`、`/aidlc-knowledge`、3 つのセッションスキルです。
+全部で 43 項目です。`/aidlc`、30 のステージランナー、5 のスコープランナー、`/aidlc-init`、`/aidlc-compose`、`/aidlc-knowledge`、`/aidlc-issue-report`、3 つのセッションスキルです。
 
 ---
 

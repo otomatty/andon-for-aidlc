@@ -64,6 +64,8 @@ YAML が正本で、JSON は生成されたビルド成果物です。リポジ�
 
 ---
 
+<a id="field-reference-when-to-use"></a>
+
 ## フィールド・リファレンス — いつ使うか
 
 正規仕様には型と制約を含む完全なフィールド表があります。この節では、判断を
@@ -99,6 +101,17 @@ YAML が正本で、JSON は生成されたビルド成果物です。リポジ�
 `build-and-test` が典型例です。5 つの構築 `for_each` ステージが全ユニットを
 反復したあとに一度だけ実行され、集約された出力を消費します。明示的な
 `fan_in` や集約フィールドは不要であり、グラフ走査が判断します。
+
+**Unit 単位のステージは 1 つのブロックとして実行します。** エンジンは実行順にステージをたどります。
+原則として番号順ですが、フェーズ内の Unit 単位のステージは、最初の該当ステージの位置で
+まとめて実行します。各 Unit がブロック全体をたどり、ブロック内のすべての承認が済んでから、
+後続のインテントにつき一度だけ実行するステージへ進みます。次のステージ、最後の Unit の後に
+チームが進む先、ゲートの「Continue to」はすべてこの順序に従います。コンパイルは
+`stage-graph.json` を実行順に書き出します。プラグインが追加するステージの番号は、
+そのフェーズで最大の番号より後になります。そのため、コード生成の後に Unit 単位で実行する
+プラグインのステージは、ビルドとテストや CI パイプラインより大きい番号になりますが、
+該当する Unit と一緒に実行されます。Unit 単位のステージは、ブロック開始後にインテントにつき
+一度だけ実行するステージを必須にできません。コンパイルはその依存関係を拒否します。
 
 ### `summary_confirmation`
 
@@ -257,6 +270,13 @@ produces_kinds:
 標準の NFR ステージは、`observability-requirements` と `observability-design` の
 両方をサービス種別のユニットへ対応付けます。
 
+プラグインが、すべての必須出力を種別に対応付けている Unit 単位のステージに
+`adds.produces` で出力を追加すると、その出力にも既存の必須出力が対象とする種別の
+エントリーが付きます。これにより、同じ Unit にステージが適用され、レビュー対象もそれらの
+Unit を引き続きカバーします（下の `review_artifact` を参照）。NFR ステージのように
+種別に対応付けられていない必須出力がある場合は、すでに全種別が対象なので、追加出力には
+エントリーが付きません（[プラグインの仕組み §6](18-plugin-mechanism.md)）。
+
 信頼に関する注意: `kind:` 値は `units-generation` ゲートで列挙検査されます
 （`required-sections` センサーは誤記で大きく失敗します）が、その後のコンパイル済み
 ランタイムグラフは信頼されます。エンジンは `bolt_dag.units[].kind` を読むときに
@@ -338,11 +358,11 @@ consumes:
 存在する理由: ユニット単位の構築ステージ（`for_each: unit-of-work`）は、その
 ユニットの記録ディレクトリ上にすべての `produces[]` 成果物があるときだけ、その
 ユニットについてカバー済みになります（`aidlc-orchestrate.ts` 内のユニット単位
-カバレッジ検査）。一部の成果物はユニットに対して本当に条件付きです。
-`functional-design` はユニットに UI があるときだけ `frontend-components` を
-書きます。これを `produces:` に載せると、バックエンド専用ユニットでもカバレッジを
-満たすため N／A スタブを書かされ、書くまでステージゲートに到達できません
-でした。`optional_produces:` へ移すと免除されます。
+カバレッジ検査）。一部の成果物はユニットに応じて生成されます。
+- `functional-design` はユニットに UI があるときだけ `frontend-components` を
+  書きます。これを `produces:` に載せると、バックエンド専用ユニットでもカバレッジを
+  満たすため N／A スタブを書かされ、書くまでステージゲートに到達できません
+  でした。`optional_produces:` へ移すと免除されます。
 
 - **カバレッジ免除。** `optional_produces` エントリーはユニット単位カバレッジ
   ループで無視されます。ユニットは**必須**の `produces[]` 成果物が存在する時点で
@@ -527,7 +547,7 @@ ars:
 ## 実例
 
 正規の例は `scope-definition` です。規範的な YAML ブロックは
-`dist/claude/.claude/aidlc-common/protocols/stage-definition.md` にあります。
+`core/aidlc-common/protocols/stage-definition.md` にあります。
 ここへ複製せず、そちらを参照してください。
 
 この例は、今日の散文が述べる内容を構造化してコード化しています。
@@ -560,7 +580,7 @@ ars:
 順序が固定されているため、ステージのセンサーのバインディングと学習ループへのポインターには
 常にそれぞれの置き場所があります。`## Sensors` のバインディング意味論とプルインポートモデルは
 [センサー・システム](07-sensor-system.md)を参照してください。センサーの共通挙動は
-`stage-protocol-sensors.md` に一度だけ定義され、日誌と学びの手続きは `stage-protocol-learnings.md` のセクション 13 にあります。directive.protocol_modules に learnings がある場合だけ実施し、それ以外では両方を省きます。
+`stage-protocol-sensors.md` に一度だけ定義され、日誌と学びの手続きは `stage-protocol-learnings.md` のセクション 13 にあります。`directive.protocol_modules` に `learnings` がある場合だけ実施し、それ以外では両方を省きます。
 `## Sensors` と `## Learn` の見出しは、33 の全ステージにわたって
 `t87-stage-compartment-headers` が検査します。`## Steps` はすべてのステージにありますが、
 専用のテストはありません。
@@ -621,7 +641,7 @@ YAML のみです。`bun scripts/package.ts` が生成するすべてのツリ�
 
 ## 相互参照
 
-- `dist/claude/.claude/aidlc-common/protocols/stage-definition.md` — この章が
+- `core/aidlc-common/protocols/stage-definition.md` — この章が
   叙述する正規仕様。
 - [ステージ・プロトコル](04-stage-protocol.md) — 実行時の実行振る舞い。
 - [エージェント・システム](05-agent-system.md) — エージェントファイル向けの

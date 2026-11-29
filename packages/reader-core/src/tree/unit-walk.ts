@@ -10,7 +10,8 @@ import type {
   WorkflowModel,
 } from "@andon/shared-types";
 import { compareByTime, timeOf } from "../audit/events.ts";
-import { stageJumpReaches } from "../audit/stage-jump.ts";
+import { gateStagesReopened } from "../audit/gate-stages.ts";
+import { firstKeptUnitJumpAt, stageJumpReaches } from "../audit/stage-jump.ts";
 import { PER_UNIT_STAGES, SKELETON_CHECKPOINT, UNIT_CHECKPOINT } from "../timing/next-gate.ts";
 import { ATTEMPT_BOUNDARIES, runFloorCheck, stageStartFloors } from "../timing/run-floor.ts";
 
@@ -181,12 +182,6 @@ function csv(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
-/** A rejection's `Gate Stages`, else its own stage. */
-function rejectedStages(event: AuditEvent): string[] {
-  const named = csv(event.fields?.["Gate Stages"]);
-  return named.length > 0 ? named : [event.stage ?? ""];
-}
-
 const key = (unit: string, stage: string): string => `${unit}\0${stage}`;
 
 const LIFECYCLE = new Set([
@@ -259,10 +254,10 @@ function boundariesFirst(sorted: readonly AuditEvent[]): AuditEvent[] {
  *   `UNIT_SKIPPED` skips it — each only while its Run floor is still the
  *   current attempt, and two clones' receipts in one second resolved the way
  *   the engine resolves them.
- * - A `GATE_REJECTED` starts its Gate Stages (else its Stage) over: for the
+ * - A `GATE_REJECTED` starts the gate's unskipped stages over: for the
  *   Unit it names — a reopen (aidlc-jump.ts) or a Unit checkpoint — or, with
  *   none named, a stage gate's Request Changes, for every Unit.
- * - `STAGE_JUMPED` resets every Unit from its Target on (`stageJumpReaches`);
+ * - `STAGE_JUMPED` resets every Unit in the stages it reaches (`stageJumpReaches`);
  *   `WORKFLOW_STARTED` resets everything; a `STAGE_STARTED` starts its stage
  *   over when the engine's policy flooring counts it as a new attempt.
  * - The state file's open Unit (`Active Unit` / `Unit Stage`) is on its step,
@@ -327,8 +322,10 @@ export function deriveUnitWalk(
   // (`stageStartsUnderUnitFlooring`). Both judge a start by the policy rows
   // that may precede it, so a tie across clones is not settled by row order.
   const floors = stageStartFloors(byTime, order);
-  const restarts = (event: AuditEvent): boolean =>
-    perUnit ? floors.stageFloored.has(event) : !floors.unitFloored.has(event);
+  const keptAt = new Map(stages.map((stage) => [stage, firstKeptUnitJumpAt(byTime, stage, order)]));
+  const restarts = (event: AuditEvent, stage: string): boolean =>
+    !(timeOf(event) >= (keptAt.get(stage) ?? Infinity)) &&
+    (perUnit ? floors.stageFloored.has(event) : !floors.unitFloored.has(event));
 
   const set = (unit: string, stage: string, status: UnitStepStatus): void => {
     if (!unitSet.has(unit) || !stageSet.has(stage)) return;
@@ -351,7 +348,7 @@ export function deriveUnitWalk(
       case "STAGE_STARTED":
         // A new attempt of the stage (aidlc-lib.ts `currentUnitLifecycleRows`
         // cuts its rows there).
-        if (stageSet.has(stage) && restarts(event)) {
+        if (stageSet.has(stage) && restarts(event, stage)) {
           for (const name of units) {
             cells.delete(key(name, stage));
             reopened.delete(key(name, stage));
@@ -361,7 +358,9 @@ export function deriveUnitWalk(
         }
         break;
       case "STAGE_JUMPED": {
-        const reached = stages.filter((s) => stageJumpReaches(event.fields?.Target, s, order));
+        const reached = stages.filter((s) =>
+          stageJumpReaches(event.fields?.Target, s, order, event.fields?.["Unit Work"]),
+        );
         for (const name of units)
           for (const s of reached) {
             cells.delete(key(name, s));
@@ -394,7 +393,7 @@ export function deriveUnitWalk(
             row.shard !== event.shard &&
             timeOf(row) === timeOf(event) &&
             [name, ""].includes(row.fields?.Unit?.trim() ?? "") &&
-            rejectedStages(row).includes(stage),
+            gateStagesReopened(row.fields, row.stage).includes(stage),
         );
         if (!tied) set(name, stage, "completed");
         break;
@@ -412,13 +411,14 @@ export function deriveUnitWalk(
         break;
       }
       case "GATE_REJECTED": {
-        // An attempt boundary for its Gate Stages (else its Stage), for the
+        // An attempt boundary for the gate's unskipped stages, for the
         // named Unit or, without one, every Unit (run-floor.ts `floorOf`):
         // those steps are owed again, whatever came after them.
         const hit = unit === "" ? units : unitSet.has(unit) ? [unit] : [];
         const point = event.fields?.Checkpoint;
+        const stagesToReopen = gateStagesReopened(event.fields, event.stage);
         for (const name of hit) {
-          for (const s of rejectedStages(event)) {
+          for (const s of stagesToReopen) {
             if (!stageSet.has(s)) continue;
             cells.delete(key(name, s));
             reopened.add(key(name, s));
