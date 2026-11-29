@@ -2,7 +2,7 @@
 // Build the catalog of AI-DLC plugins the extension ships (the 「プラグイン」 page).
 //
 // For each `plugins/<name>/` with a `.andon/listing.json`, the plugin is built with the
-// engine's own builder, composed into a copy of this repository's tracked `.claude/` with the
+// engine's own builder, composed into a copy of this repository's `.claude/` with the
 // engine's own `plugin sync` and `plugin select`, and described from what that actually did:
 // the stages its scope runs, the files it adds and changes, and the source hash its install
 // record pins. The catalog is committed; `--check` fails when it is stale.
@@ -242,6 +242,16 @@ function buildPlugin(root: string, name: string, harness: string, out: string): 
   );
 }
 
+// Keep ignored local settings out of the catalog while including new, untracked engine files.
+// Skip tracked files that have already been removed from the working tree.
+export function harnessFiles(root: string, harnessDir: string): string[] {
+  const files = run(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", harnessDir],
+    root,
+  ).split("\0");
+  return [...new Set(files)].filter((file) => file !== "" && existsSync(path.join(root, file)));
+}
+
 async function describePlugin(root: string, name: string, work: string): Promise<BundledPlugin> {
   const pluginRoot = path.join(root, "plugins", name);
   const listing = readListing(root, name);
@@ -249,9 +259,7 @@ async function describePlugin(root: string, name: string, work: string): Promise
   const built = path.join(work, name, "dist");
   const project = path.join(work, name, "project");
   buildPlugin(root, name, listing.harness, built);
-  // Only what the repository tracks, so a local settings file never shows up in the catalog.
-  const tracked = run(["git", "ls-files", "-z", harnessDir], root).split("\0").filter(Boolean);
-  for (const file of tracked) {
+  for (const file of harnessFiles(root, harnessDir)) {
     mkdirSync(path.dirname(path.join(project, file)), { recursive: true });
     cpSync(path.join(root, file), path.join(project, file));
   }
