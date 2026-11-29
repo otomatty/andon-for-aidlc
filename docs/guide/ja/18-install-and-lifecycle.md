@@ -24,7 +24,7 @@ apk add libgcc libstdc++
 
 この前提は、x64 と arm64 の両方の Alpine のシステムに適用されます。システムパッケージのインストールには管理者権限が必要なことがありますが、AI-DLC のインストール自体は対象の利用者として実行されます。インストーラーは対応するローダーの失敗を検出し、上のコマンドを表示します。`apk` を実行したり、システムパッケージをインストールしたりすることはありません。上流の Bun の追跡には `oven-sh/bun#15829` と `oven-sh/bun#29681` があります。
 
-インストーラーには、すべてのハーネスランタイム（`claude`、`codex`、`copilot`、`cursor`、`kiro`、`kiro-ide`、`opencode`）がまとめて含まれます。
+インストーラーには、`--harness` に指定できるすべてのハーネスのランタイムがまとめて含まれます。対象は `claude`、`codex`、`copilot`、`cursor`、`kiro`、`kiro-v2`、`opencode` です。
 
 ```bash
 tmp="$(mktemp -d)"
@@ -50,7 +50,7 @@ export PATH="$HOME/.local/bin:$PATH"
 ```
 
 オンラインの実行には `curl` か `wget` が必要で、どの実行にも `sha256sum` か `shasum` が必要です。GitHub CLI は任意で、リリースが必要とする attestation のフラグに対応している場合にだけ使われます。
-版は `${XDG_DATA_HOME:-$HOME/.local/share}/aidlc/versions/` の下にインストールされ、既定では、アクティブな版を実行する小さなランチャーである `$HOME/.local/bin/aidlc` が書かれます。AI-DLC 自身のプラグインのカタログは版の横の `${XDG_DATA_HOME:-$HOME/.local/share}/aidlc/plugins/` に置かれ、インストーラーがその完全なパスを表示します（[プラグイン](#plugins) を参照）。
+版は `${XDG_DATA_HOME:-$HOME/.local/share}/aidlc/versions/` の下にインストールされ、既定では、アクティブな版を実行する小さなランチャーである `$HOME/.local/bin/aidlc` が書かれます。AI-DLC 自身のプラグインのカタログは版の横の `${XDG_DATA_HOME:-$HOME/.local/share}/aidlc/plugins/` に置かれ、インストーラーがその完全なパスを表示します（[プラグイン](#プラグイン) を参照）。
 
 インストーラーは、`--profile <absolute-path-under-$HOME>` を明示しない限り、シェルの起動ファイルを編集しません。そのオプションは `BEGIN AI-DLC:PATH` ブロックを 1 つトランザクションで書くか更新し、ファイルの残りは保ちます。プロファイルは AI-DLC のインストールやコマンドのルートの中に置けません。既存のマーカーは一意で、行全体が正確に一致し、begin が end より前になければなりません。不正なマーカーの配置は、プロファイルを変えずに拒否します。
 
@@ -65,9 +65,12 @@ $installer = Join-Path $download install.ps1
 Invoke-WebRequest `
   -Uri https://github.com/awslabs/aidlc-workflows/releases/latest/download/install.ps1 `
   -OutFile $installer
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 & $installer
 Remove-Item -Recurse -Force $download
 ```
+
+`install.ps1` は署名されていません。Windows PowerShell は実行ポリシーが許可する場合だけスクリプトファイルを実行します。Windows 10 と 11 の既定値は `Restricted` で、スクリプトファイルは実行できません。上の `Set-ExecutionPolicy` の行は、この PowerShell ウィンドウと、そこから起動した PowerShell で、ウィンドウを閉じるまでスクリプトを許可します。保存済みの実行ポリシーは変わりません。グループポリシーによる実行ポリシー（`Get-ExecutionPolicy -List` の `MachinePolicy` または `UserPolicy` の行。両方あれば `MachinePolicy`）がこの指定に優先します。そのポリシーが `Bypass` 以外だと、この行はエラーを出します。Windows PowerShell では `ExecutionPolicyOverride` と表示され、英語のメッセージには `updated … successfully, but the setting is overridden` と出ます。`Bypass`、`RemoteSigned`、`Unrestricted` の場合はインストーラーが動きます。`AllSigned` ではデジタル署名がないため、`Restricted` ではスクリプト実行が無効なため拒否されます。インストール方法を管理者に確認してください。
 
 Windows は版を `%LOCALAPPDATA%\aidlc\versions\` の下にインストールし、`aidlc` コマンドを `%LOCALAPPDATA%\aidlc\bin\` に保ちます。`aidlc.exe` はアクティブな版を起動する AI-DLC のバイナリのコピーで、その横に `aidlc.cmd` のシムがあります。PowerShell、CMD、Git Bash は、素の `aidlc` に対してすべて `aidlc.exe` を実行します。これは、あなたのシェルが渡した引数をそのままアクティブな版に渡し、その間に cmd.exe が引数の中の `&`、`^`、`|`、`<`、`>`、`%NAME%` を読むことはありません。AI-DLC 自身のプラグインのカタログは `%LOCALAPPDATA%\aidlc\plugins\` にあります。検証とインストールに成功すると、インストーラーはその bin ディレクトリを現在のアカウントの永続的な User PATH に登録します。既存のエントリは保ち、再実行で重複させません。現在の PowerShell のプロセスも更新し、環境の変更を Windows に通知するため、その後に起動したプログラムは `aidlc` を見つけられます。すでに開いていた端末アプリや IDE（Kiro、VS Code、Cursor）は、起動時の PATH を保ちます。そこで `aidlc` や AI-DLC のフックを使う前に、完全に終了してから開き直してください。その中で新しいタブを開いたり Reload Window を実行したりするだけでは足りません。
 Machine PATH を変えたり、PowerShell のプロファイルを編集したりはしません。
@@ -193,28 +196,30 @@ aidlc doctor
 
 `aidlc config` はトランザクションとして処理し、このマシンにすでにあるリリースから動きます。プロジェクトが必要とするリリースをダウンロードするのは、プロンプトで同意したか `--download` を渡した場合だけです。選んだハーネスのツリー、`aidlc/` ワークスペースのシェル、ルートの統合、投影のスタンプ、所有の基準を作ります。ワークフローのインテントは作りません。
 
-すべてのハーネスランタイムがインストールされているため、端末の外では、最初のセットアップやプレビューは `--harness <name>` でハーネスを指定します。端末では、config は検出した 1 つのハーネスを使うか、どれにするかを尋ねます。プロジェクトに複数のハーネスがある場合、そのうち 1 つを設定、プレビュー、更新するコマンドは `--harness <name>` でそれを指定します。唯一の例外は、ほかに何も変えずに `aidlc config flags --bypass` や `--clear-bypass` でバイパスを記録またはクリアする場合です。バイパスは 1 つのハーネスではなくプロジェクトに属します。どのハーネスが共存でき、それぞれの同梱の `.gitignore` のエントリがどう結合されるかは、[ルート統合と所有](#root-integrations-and-ownership) を参照してください。
+すべてのハーネスランタイムがインストールされているため、端末の外では、最初のセットアップやプレビューは `--harness <name>` でハーネスを指定します。端末では、config は検出した 1 つのハーネスを使うか、どれにするかを尋ねます。プロジェクトに複数のハーネスがある場合、そのうち 1 つを設定、プレビュー、更新するコマンドは `--harness <name>` でそれを指定します。唯一の例外は、ほかに何も変えずに `aidlc config flags --bypass` や `--clear-bypass` でバイパスを記録またはクリアする場合です。バイパスは 1 つのハーネスではなくプロジェクトに属します。どのハーネスが共存でき、それぞれの同梱の `.gitignore` のエントリがどう結合されるかは、[ルート統合と所有](#ルート統合と所有) を参照してください。
 
 あるリリースから 1 つのハーネスを書いた実行は、別のリリースにあるほかのインストール済みのハーネスをすべて示し、開いている作業の有無にかかわらず、それを書いたばかりのリリースに揃える 1 つのコマンドを添えます。
 
 ```
-  Kiro CLI (.kiro) is still on 2.9.0. To bring it to 2.10.0: `aidlc config --harness kiro`.
+  Kiro CLI (.kiro) is still on 2.9.0. To bring it to 2.10.0: `aidlc config --harness kiro-v2`.
 ```
 
 `--from` に渡したファイルがそのハーネスを含んでいれば、コマンドはそれを再利用します。そうでなければ、コピーしたプロジェクトの行は、先にそのリリースのコピーのランタイムのファイルを取得するよう伝えます。すでにインストールされたコピーのハーネスに対する `--download` は、すでに持っているリリースを取得するためです。ネイティブのプロジェクトの行は、そのリリースをインストールする `aidlc config --pin` を示します。
+このコンピューターより新しいリリースで設定したハーネスは、通常の更新では古い版に戻りません。ネイティブインストールでは、今書き込んだハーネスをその版にそろえるための更新と再設定の手順が表示されます。
+マシンに登録済みのチェックアウトの git worktree は、同じプロジェクトとして扱われます。ピンが適用されるコマンドは、その worktree 自身の `.aidlc-version` が指定する版がマシンにあれば、その版を実行して登録します。このため、ホストがセッションごとに作る worktree では、ブランチで固定された版が元のチェックアウトと異なっても、再び `config --pin` を求められることはありません。元のチェックアウト自体や別のクローンでピンを変えた場合は、従来どおり `config --pin` で登録します。
 
-足場の作成や更新に成功した後、config は軽いインストール結果の確認を実行します。確認するのは、非対話のフックの PATH、ホストの信頼ファイル、記録されたプロバイダーの対応だけです。ハーネスの CLI を起動したり、プロバイダーに接続したりはしません。トランザクションは引き続き exit 0 で終わります。TTY でない人向けの出力は、残っているすべての項目と、正確な `aidlc config runtime`、`aidlc config trust`、`aidlc config providers --check` の続きを示します。2 つの項目には、それを行う AI-DLC のコマンドがないため、その行は代わりに本人の手順を示します。Codex 自身のフックの信頼（Codex で `/hooks` と入力し、`t` を押してすべてを信頼し、Esc を押す）と、Kiro IDE でエラーのある設定ファイル（示されたファイルのエラーを直す。その `command` である `config trust --check` は結果を確認するだけです）です。JSON には `data.outstandingActions` が含まれ、そのような項目はその `step` も持ちます。quiet の出力は、問題がなければ 1 行のままで、続きが必要な場合は残っている対応の行を 1 行、そしてコミットされた記録を隠す ignore ルールごとに `Warning:` の行を 1 行追加します。
+足場の作成や更新に成功した後、config は軽いインストール結果の確認を実行します。確認するのは、非対話のフックの PATH、ホストの信頼ファイル、記録されたプロバイダーの対応だけです。ハーネスの CLI を起動したり、プロバイダーに接続したりはしません。トランザクションは引き続き exit 0 で終わります。TTY でない人向けの出力は、残っているすべての項目と、正確な `aidlc config runtime`、`aidlc config trust`、`aidlc config providers --check` の続きを示します。2 つの項目には、それを行う AI-DLC のコマンドがないため、その行は代わりに本人の手順を示します。Codex 自身のフックの信頼（プロジェクトフォルダで Codex を起動し、フックについて尋ねられたときに **Trust all and continue** を選ぶ）と、Kiro IDE でエラーのある設定ファイル（示されたファイルのエラーを直す。その `command` である `config trust --check` は結果を確認するだけです）です。JSON には `data.outstandingActions` が含まれ、そのような項目はその `step` も持ちます。quiet の出力は、問題がなければ 1 行のままで、続きが必要な場合は残っている対応の行を 1 行、そしてコミットされた記録を隠す ignore ルールごとに `Warning:` の行を 1 行追加します。
 
-人が使う TTY では、引数なしの初回の実行（フラグなしの `aidlc config`。`--harness`、`--dry-run`、`--yes`、`--json` のようなフラグはウィザードを省きます）は質問ではなく検出から始まります。`PATH` 上のインストール済みのハーネスの CLI、プロジェクトの状態、ローカルの AWS の資格情報とリージョン、非対話のフックのランタイムです。検出したハーネスが 1 つなら、ウィザードはそれを示し、3 つの選択肢を提示します。推奨の既定値、6 ステップのカスタマイズ、何も書かずに終了です。複数のハーネスを検出した場合は、先に番号付きのハーネスのピッカーが出ます。ハーネスを検出しなかった場合は、既定のない完全なピッカーが出ます。2.24.1 以降の Kiro CLI は、両方の Kiro ハーネスとして数えられます。ピッカーは `kiro` を Kiro CLI (V2) として示します。これはエンジンを固定せず、Kiro CLI の v2 エンジン向けに作られています。`kiro-ide` は Kiro として示し、Kiro IDE と v3 エンジンの Kiro CLI 向けです。2 つのうち Kiro CLI (V2) が先に来るため、それより前に検出したハーネスが一覧の先頭にある場合や、セットアップがハーネスのエディター自身の端末で動く場合（そのハーネスが先頭に来ます）を除き、Enter でそれが選ばれます。
+人が使う TTY では、引数なしの初回の実行（フラグなしの `aidlc config`。`--harness`、`--dry-run`、`--yes`、`--json` のようなフラグはウィザードを省きます）は質問ではなく検出から始まります。`PATH` 上のインストール済みのハーネスの CLI、プロジェクトの状態、ローカルの AWS の資格情報とリージョン、非対話のフックのランタイムです。検出したハーネスが 1 つなら、ウィザードはそれを示し、3 つの選択肢を提示します。推奨の既定値、6 ステップのカスタマイズ、何も書かずに終了です。複数のハーネスを検出した場合は、先に番号付きのハーネスのピッカーが出ます。ハーネスを検出しなかった場合は、既定のない完全なピッカーが出ます。2.24.1 以降の Kiro CLI は、両方の Kiro ハーネスとして数えられます。ピッカーには Kiro CLI (V2)（`--harness kiro-v2`）が表示されます。これはエンジンを固定せず、Kiro CLI の v2 エンジン向けに作られています。Kiro（`--harness kiro`）は Kiro IDE と v3 エンジンの Kiro CLI 向けです。2 つのうち Kiro が既定なので、それより前に検出したハーネスが一覧の先頭にある場合や、セットアップがハーネスのエディター自身の端末で動く場合（そのハーネスが先頭に来ます）を除き、Enter でそれが選ばれます。
 
-セットアップの選択肢を示す前に、ウィザードは一時的なファイルとディレクトリを使ってプロジェクトのファイルシステムを探査し、その後それらを削除します。確認するのは、トランザクションのロック、排他的なファイルの作成、通常ファイルの `fsync`、可変の追記と読み返し、記述子とパスの同一性、改名によるファイルの置き換え、ディレクトリの改名、Unix の `chmod`、ランタイムのワークフローのロックの調整です。ディレクトリの `fsync` に対応していないことは許容されます。これらの確認は使えない操作を検出するもので、成功しても原子性やクラッシュへの耐久性は保証できません。探査が失敗すると、ストレージについての対処とともに、何も書かずにセットアップが止まります（削除できない探査がある場合は代わりにそれを示します）。[config がストレージのエラーで失敗する](15-troubleshooting.md#config-fails-with-a-storage-error) を参照してください。
+セットアップの選択肢を示す前に、ウィザードは一時的なファイルとディレクトリを使ってプロジェクトのファイルシステムを探査し、その後それらを削除します。確認するのは、トランザクションのロック、排他的なファイルの作成、通常ファイルの `fsync`、可変の追記と読み返し、記述子とパスの同一性、改名によるファイルの置き換え、ディレクトリの改名、Unix の `chmod`、ランタイムのワークフローのロックの調整です。ディレクトリの `fsync` に対応していないことは許容されます。これらの確認は使えない操作を検出するもので、成功しても原子性やクラッシュへの耐久性は保証できません。探査が失敗すると、ストレージについての対処とともに、何も書かずにセットアップが止まります（削除できない探査がある場合は代わりにそれを示します）。[config がストレージのエラーで失敗する](15-troubleshooting.md#config-がストレージのエラーで失敗する) を参照してください。
 
-推奨の既定値は、ハーネスの現在のモデルプロバイダーを保ちます。カスタマイズは、Harness、Model provider、Model effort preset、Plugins、MCP servers、モデルのプリセットの設定層を順に進みます。プロバイダーのステップは、現在のプロバイダーを保つ選択肢を 1 番目、Amazon Bedrock を 2 番目に提示します。`kiro` の行では、ステップ 2 は代わりに Session model です。Kiro のアカウントのモデルを一覧し、選んだモデルをプリセットのセッションの effort とともに、すべての AI-DLC のステップの後、最後に個人の Kiro の設定に保存します。Kiro が auto のときは、推奨の既定値はそのモデルの質問を 1 つだけ尋ねます。[セッションのモデルと effort](harnesses/kiro-cli.md#セッションのモデルと-effort) を参照してください。`kiro-ide` の行については [初回の実行](harnesses/kiro-ide.md#初回の実行) を参照してください。
+推奨の既定値は、ハーネスの現在のモデルプロバイダーを保ちます。カスタマイズは、Harness、Model provider、Model effort preset、Plugins、MCP servers、モデルのプリセットの設定層を順に進みます。プロバイダーのステップは、現在のプロバイダーを保つ選択肢を 1 番目、Amazon Bedrock を 2 番目に提示します。Kiro CLI (V2) の行では、ステップ 2 は代わりに Session model です。Kiro のアカウントのモデルを一覧し、選んだモデルをプリセットのセッションの effort とともに、すべての AI-DLC のステップの後、最後に個人の Kiro の設定に保存します。Kiro が auto のときは、推奨の既定値はそのモデルの質問を 1 つだけ尋ねます。[Kiro CLI (V2) のセッションのモデルと effort](harnesses/kiro.md#kiro-cli-v2-のセッションのモデルと-effort) を参照してください。Kiro の行については [初回の実行](harnesses/kiro.md#初回の実行) を参照してください。
 その完全なピッカーを除き、番号付きのプロンプトにはどれも括弧付きの既定値があり、不正な入力はその場で尋ね直され、各回答は復唱されます。回答の確認の表では、Enter で適用し、ステップ番号で編集できます。その最後のゲートの前にファイルは書かれません。適用の後、実行した内容の報告がプロジェクトのファイルとモデルのプリセットの設定層を示し、本当にブロックしている対応が続き、その後ウィザードがハーネスの正確な起動方法と最初のワークフローのコマンドを表示します。
 
 ステップ 3 は 4 つ目の選択肢 `unchanged` も提示します。これはプリセットを記録せず、既存のモデルの設定を保ちます。モデルのポリシーのないプロジェクトは同梱の既定値を使います。`balanced` が引き続き推奨の既定ですが、Kiro IDE、Cursor、GitHub Copilot は例外です。そこではすべてのエージェントがセッションのモデルと effort を使うため、セットアップは `unchanged` を推奨して既定とし、再実行時の一覧は Models をホストのセッションを示して `[ok]` と表示します。
 
-既存のプロジェクトでの再実行は、Harnesses、Models、Runtime、Flags、Project、Providers、Trust、Workspace の 8 行の一覧を保ちます。行は小文字の `[ok]` か `[needs]` です。既定が yes の 1 つのゲートが、Models、Runtime、Providers、Trust の所見だけを順に扱います。Workspace は報告されるだけで、扱われません。欠けた `aidlc/spaces/default/memory/` のシェルは、質問ではなく明示的な `aidlc config --harness <name>` の更新で修復します。シェルが不完全な間はゲートはまったく提示されません。その節は欠けたディレクトリで失敗するか、何もしない回答では何も作り直さないためです。最後の一覧は作り直しのコマンドを先頭に示します。`aidlc-copy-runtime-X.Y.Z.tar.gz` の `runtime/<name>/` ルートやチェックアウトの `dist/<name>/` ツリーからコピーした、Bun を呼び出す投影には、更新元となるインストール済みのランタイムがないため、そのコマンドには `--download` も付きます。これはプロジェクトのリリースのコピーのランタイムを取得して検証します。ネイティブのインストールは、それなしでインストール済みのランタイムから更新します。欠けた `aidlc/` のルートは 1 回だけ数えます。Trust の節自身の `workspace-root-missing` の問題は Workspace の行にまとめられます。Providers の行は、独自のモデルアクセスを提供する Kiro CLI と Kiro IDE、そして回答がなければセッション自身のモデルアクセスを意味する GitHub Copilot と Cursor では、記録された回答なしで `[ok]` を示します（例: `model access comes with your GitHub Copilot session`）。自分の Amazon Bedrock を使う場合は、そこで `aidlc config providers` がそれを記録します（Cursor では Bedrock のキーを受け付けるのは IDE だけです）。GitHub Copilot、Cursor、Kiro IDE では、Models の行は `[ok]` を示し、ホストを示します。例: `every agent uses your GitHub Copilot session's model and effort`。それらのホストではプリセットは何も変えないため（Kiro では、1 つのエージェント自身のモデルと effort だけが適用されます）、尋ねるポリシーはなく、記録されたものはそこでは適用されないと示されます。[モデルと effort の選び方](#choosing-a-model-and-effort) を参照してください。
+既存のプロジェクトでの再実行は、Harnesses、Models、Runtime、Flags、Project、Providers、Trust、Workspace の 8 行の一覧を保ちます。行は小文字の `[ok]` か `[needs]` です。既定が yes の 1 つのゲートが、Models、Runtime、Providers、Trust の所見だけを順に扱います。Workspace は報告されるだけで、扱われません。欠けた `aidlc/spaces/default/memory/` のシェルは、質問ではなく明示的な `aidlc config --harness <name>` の更新で修復します。シェルが不完全な間はゲートはまったく提示されません。その節は欠けたディレクトリで失敗するか、何もしない回答では何も作り直さないためです。最後の一覧は作り直しのコマンドを先頭に示します。`aidlc-copy-runtime-X.Y.Z.tar.gz` の `runtime/<name>/` ルートやチェックアウトの `dist/<name>/` ツリーからコピーした、Bun を呼び出す投影には、更新元となるインストール済みのランタイムがないため、そのコマンドには `--download` も付きます。これはプロジェクトのリリースのコピーのランタイムを取得して検証します。ネイティブのインストールは、それなしでインストール済みのランタイムから更新します。欠けた `aidlc/` のルートは 1 回だけ数えます。Trust の節自身の `workspace-root-missing` の問題は Workspace の行にまとめられます。Providers の行は、独自のモデルアクセスを提供する Kiro CLI と Kiro IDE、そして回答がなければセッション自身のモデルアクセスを意味する GitHub Copilot と Cursor では、記録された回答なしで `[ok]` を示します（例: `model access comes with your GitHub Copilot session`）。自分の Amazon Bedrock を使う場合は、そこで `aidlc config providers` がそれを記録します（Cursor では Bedrock のキーを受け付けるのは IDE だけです）。GitHub Copilot、Cursor、Kiro IDE では、Models の行は `[ok]` を示し、ホストを示します。例: `every agent uses your GitHub Copilot session's model and effort`。それらのホストではプリセットは何も変えないため（Kiro では、1 つのエージェント自身のモデルと effort だけが適用されます）、尋ねるポリシーはなく、記録されたものはそこでは適用されないと示されます。[モデルと effort の選び方](#モデルと-effort-の選び方) を参照してください。
 Runtime はすぐに必要な対応を先頭に示し、診断には `aidlc config runtime --show` を案内します。最後の一覧は、ラベルからコマンドへの簡潔な一覧です。節を指定したコマンド、TTY でない実行、`--dry-run`、`--json`、`--quiet` は決定論的な出力を保ち、対話的なウィザードを描画することはありません。
 
 <a id="config-options"></a>
@@ -228,7 +233,7 @@ Runtime はすぐに必要な対応を先頭に示し、診断には `aidlc conf
 | `--from <dir-or-tgz>` | インストール済みのランタイムではなく、ローカルのリリースのファイルを使う。`aidlc-copy-runtime-X.Y.Z.tar.gz`（横にある `.sha256` と照合する）、その展開した `runtime/` フォルダ、または 1 つの投影のディレクトリやアーカイブ |
 | `--download` | このマシンにない場合、プロジェクトが必要とするリリースを取得して検証し、コマンドを完了する。dry run の計画トークンを適用するときにも再び必要 |
 | `--mcp defaults\|none` | Claude の任意の同梱 MCP のエントリを追加するか省く |
-| `--dry-run` | 対象のディレクトリを作らず、バイトも変えずに、完全な計画を計算する |
+| `--dry-run` | 対象ディレクトリを作らず、ファイルを書き換えずに完全な計画を計算する。このコンピューターより新しいリリースで設定したプロジェクトでは計画を作らず、代わりに更新とピンの手順を示す |
 | `--plan-token <token>` | JSON の dry run から承認した正確な計画だけを適用する |
 | `--show` | 何も変えずに設定を表示する。節を指定しなければすべての節を順に（`aidlc config --show`。`--json` は節をキーにした 1 つのオブジェクトを出し、各値はその節の `--show --json` が出すもの）、節を指定すればその節だけ |
 | `--force` | その方針が許す範囲で、ローカルで変更されたフレームワーク所有のファイルと管理ブロックを置き換える |
@@ -244,6 +249,7 @@ Runtime はすぐに必要な対応を先頭に示し、診断には `aidlc conf
 ### モデル方針
 
 `aidlc config models` は、選んだ設定層（`--project` なら `aidlc.settings.json`）にモデルのポリシーを記録し、通常の config の計画、確認、トランザクションを通して適用します。モデルプロバイダーに接続することはありません。Kiro CLI では、セッションのモデルを選ぶと、アカウントのモデルの一覧とそのモデルの effort の水準を Kiro CLI に尋ねます。`--yes` では、そうするのは `--session-model` だけです。
+Kiro では `config models`、`--check`、`aidlc doctor` もその一覧を読み、見つからないエージェントのモデルを示すことがあります（[1 つのエージェントを独自のモデルと effort で](harnesses/kiro.md#1-つのエージェントを独自のモデルと-effort-で) を参照）。
 
 公開のグループは次です。
 
@@ -272,7 +278,7 @@ aidlc config models --keep --yes
 aidlc config models --session-model claude-opus-4.8   # Kiro CLI: your personal session model
 ```
 
-変更は、何が変わったか、それを元に戻すコマンド、誰がそれを取り込むか（さらにまだ残っているセットアップの手順）で終わります。`--json` と `--quiet` の出力は変わりません。
+変更の最後には、変更内容、元に戻すコマンド、誰に反映されるか、残っているセットアップ手順が表示されます。`--json` と `--quiet` の出力には、従来の内容に加え、Kiro のエージェントのモデル検査の結果が出ます。
 
 Claude Code、Codex、opencode、Kiro CLI では、ポリシーが記録されていない間、答えるまで更新のたびにセットアップがモデルについて尋ねます（Kiro IDE、Cursor、GitHub Copilot では決して尋ねません）。モデルをそのまま保つのも回答です。モデルの質問で Enter を押す、初回のセットアップで `unchanged` とする、または `--keep` が、プロバイダーの回答の横の `<harness>/tools/data/harness.json` にそれを記録するため、セットアップは尋ねなくなります。`--reset` はそれを消します。
 
@@ -300,7 +306,7 @@ effort だけを指定する変更不可のプリセットが 3 つ出荷され�
 | `balanced`（ウィザードの既定） | `medium` | `medium` | `medium` |
 | `minimal` | `medium` | `medium` | `low` |
 
-プリセットがモデル ID を設定することはありません。明示的なグループの設定とエージェントごとの例外は、プリセットの effort を上書きできます。各セッションを 1 つのモデルで実行する Kiro CLI では、各プリセットは代わりにセッションの 1 つの effort になります。`minimal` は low、`balanced` は medium、`thorough` は xhigh、またはそのモデルの 1 段下の水準です（[セッションのモデルと effort](harnesses/kiro-cli.md#セッションのモデルと-effort)）。
+プリセットがモデル ID を設定することはありません。明示的なグループの設定とエージェントごとの例外は、プリセットの effort を上書きできます。各セッションを 1 つのモデルで実行する Kiro CLI では、各プリセットは代わりにセッションの 1 つの effort になります。`minimal` は low、`balanced` は medium、`thorough` は xhigh、またはそのモデルの 1 段下の水準です（[Kiro CLI (V2) のセッションのモデルと effort](harnesses/kiro.md#kiro-cli-v2-のセッションのモデルと-effort)）。
 
 アップグレード時、`preset: balanced` や `preset: minimal` を記録したインストールは、次に投影が再生成されたときにこれらの effort を取り込みます。`aidlc update` の後は、各プロジェクトで `aidlc config --yes` を実行して記録されたポリシーを適用し直すか（開いている作業はそのまま続きます）、`aidlc config models --preset balanced --project --yes`（必要に応じて `minimal` に置き換え）で明示的に選んでください。update が変えるのはマシンのランタイムだけです。doctor と `aidlc config models --check` は、変更を適用せずに問題を報告します。モデルのポリシーを記録していないインストールは出荷時のティアの既定値を保ち、影響を受けません。
 
@@ -313,8 +319,8 @@ aidlc config models --from thorough --reviewing-effort medium \
 
 プリセットとプロファイルが持つのはグループの effort だけです。生のモデル ID が許されるのは、エージェントごとの例外だけです。`--yes` は変更を確認しますが、ポリシーを選ぶことはありません。決め手となるフラグがなければ、TTY ではモデルのポリシーのウィザードが開き、TTY でない実行は使い方の案内とともに失敗します。
 
-ハーネスが受け取るのは、読める設定だけです。Codex は `max` の effort を `xhigh` に抑えます。opencode は `xhigh` を `high` に抑えます。Kiro CLI では、プリセットは対話セッション全体に 1 つの effort を設定し、セッションのモデルとともに個人の Kiro の設定に保存されます（[セッションのモデルと effort](harnesses/kiro-cli.md#セッションのモデルと-effort)）。明示的なグループの設定には Kiro の面がなく、エージェントごとのモデルの例外は、プロジェクトの `chat.modelDefaults` を通じて effort を運び、そのプロジェクトでは個人の effort の対応表を置き換えます。モデルなしで Kiro CLI に設定した effort はほかのツールのために保持され、コマンドはそれを 1 行で伝えます。
-Kiro IDE、Cursor、GitHub Copilot にはプリセットやグループの effort の面がないため、そこではセットアップはプリセットを記録しません。Kiro では、`aidlc config models --agent` で引き続き 1 つのエージェント自身のモデルと effort を設定できます（[1 つのエージェントを独自のモデルと effort で](harnesses/kiro-ide.md#1-つのエージェントを独自のモデルと-effort-で)）。Cursor と Copilot では、それでも設定したモデルや effort は、それを適用するツールを使うチームメイトのために保持され、効果のないキーは書かず、コマンドはこのツールがそれ自身のモデルピッカーで選んだモデルを使うことを 1 行で伝えます。その 3 つでは、すべてのエージェントがセッションのモデルと effort を使います（Kiro では、そのエージェントにモデルや effort が設定されていない限り）。セットアップの確認と `aidlc doctor` はポリシーを尋ねる代わりにそう伝え、doctor が警告するのは、そのハーネスについて名前で記録されたエージェントのモデルだけです。
+ハーネスが受け取るのは、読める設定だけです。Codex は `max` の effort を `xhigh` に抑えます。opencode は `xhigh` を `high` に抑えます。Kiro CLI では、プリセットは対話セッション全体に 1 つの effort を設定し、セッションのモデルとともに個人の Kiro の設定に保存されます（[Kiro CLI (V2) のセッションのモデルと effort](harnesses/kiro.md#kiro-cli-v2-のセッションのモデルと-effort)）。明示的なグループの設定には Kiro の面がなく、エージェントごとのモデルの例外は、プロジェクトの `chat.modelDefaults` を通じて effort を運び、そのプロジェクトでは個人の effort の対応表を置き換えます。モデルなしで Kiro CLI に設定した effort はほかのツールのために保持され、コマンドはそれを 1 行で伝えます。
+Kiro IDE、Cursor、GitHub Copilot にはプリセットやグループの effort の面がないため、そこではセットアップはプリセットを記録しません。Kiro では、`aidlc config models --agent` で引き続き 1 つのエージェント自身のモデルと effort を設定できます（[1 つのエージェントを独自のモデルと effort で](harnesses/kiro.md#1-つのエージェントを独自のモデルと-effort-で)）。Cursor と Copilot では、それでも設定したモデルや effort は、それを適用するツールを使うチームメイトのために保持され、効果のないキーは書かず、コマンドはこのツールがそれ自身のモデルピッカーで選んだモデルを使うことを 1 行で伝えます。その 3 つでは、すべてのエージェントがセッションのモデルと effort を使います（Kiro では、そのエージェントにモデルや effort が設定されていない限り）。セットアップの確認と `aidlc doctor` はポリシーを尋ねる代わりにそう伝え、doctor が警告するのは、そのハーネスについて名前で記録されたエージェントのモデルだけです。
 
 モデルのポリシーはエージェント単位です。ステージファイルがモデルや effort のキーを持つことはなく、ステージの重大度は引き続きスコープが持ちます。
 
@@ -324,9 +330,9 @@ Kiro IDE、Cursor、GitHub Copilot にはプリセットやグループの effor
 
 AI-DLC は、能力の高い推論モデルで最もよく動きます。推奨のモデルは Claude Opus 4.8 です。モデルと effort をどこで設定するかはハーネスによります。
 
-- **GitHub Copilot、Cursor、Kiro IDE:** ホストで、セッション全体について設定します。すべてのエージェントは `/aidlc` を実行するチャットのモデルと effort を使い、AI-DLC が記録するものはそれを変えません。例外は Kiro で、`aidlc config models --agent` が 1 つのエージェント自身のモデルと effort を設定します（[1 つのエージェントを独自のモデルと effort で](harnesses/kiro-ide.md#1-つのエージェントを独自のモデルと-effort-で)）。手で `model:` 行を書くのではなく、そこで設定してください。手で書いた行は `aidlc config models --check` がずれとして報告します。Copilot では、CLI と VS Code がモデル名を異なる方法で読むため、エージェントの `.md` ファイルの `model:` による固定は移植できません。
+- **GitHub Copilot、Cursor、Kiro IDE:** ホストで、セッション全体について設定します。すべてのエージェントは `/aidlc` を実行するチャットのモデルと effort を使い、AI-DLC が記録するものはそれを変えません。例外は Kiro で、`aidlc config models --agent` が 1 つのエージェント自身のモデルと effort を設定します（[1 つのエージェントを独自のモデルと effort で](harnesses/kiro.md#1-つのエージェントを独自のモデルと-effort-で)）。手で `model:` 行を書くのではなく、そこで設定してください。手で書いた行は `aidlc config models --check` がずれとして報告します。Copilot では、CLI と VS Code がモデル名を異なる方法で読むため、エージェントの `.md` ファイルの `model:` による固定は移植できません。
 - **Claude Code、Codex CLI、opencode:** セッションのモデルと effort が、コンダクターと継承するすべてのエージェントを動かします。`aidlc config models` は、エージェントの effort（`balanced` プリセットはそれらを medium にします）とエージェントごとの例外を設定できます。
-- **Kiro CLI:** セッションのモデルとその 1 つの effort です。`aidlc config models` はそれらを個人の Kiro の設定に保存し（プリセットが effort を設定します。`minimal` は low、`balanced` は medium、`thorough` は extra-high）、Kiro の中では `/model` と `/effort` でそれらを変えます。`/model` による切り替えがコンダクターのディスパッチするエージェントに届くのは、`/model set-current-as-default` で保存してからです。推奨のセットアップは、あなたのモデルについてすでに保存した effort を保ちます。Kiro IDE の行では、セットアップは Kiro CLI のセッションのモデルだけを保存します。[セッションのモデルと effort](harnesses/kiro-cli.md#セッションのモデルと-effort) を参照してください。
+- **Kiro CLI:** セッションのモデルとその 1 つの effort です。`aidlc config models` はそれらを個人の Kiro の設定に保存し（プリセットが effort を設定します。`minimal` は low、`balanced` は medium、`thorough` は extra-high）、Kiro の中では `/model` と `/effort` でそれらを変えます。`/model` による切り替えがコンダクターのディスパッチするエージェントに届くのは、`/model set-current-as-default` で保存してからです。推奨のセットアップは、あなたのモデルについてすでに保存した effort を保ちます。Kiro IDE の行では、セットアップは Kiro CLI のセッションのモデルだけを保存します（[初回の実行](harnesses/kiro.md#初回の実行) を参照）。[Kiro CLI (V2) のセッションのモデルと effort](harnesses/kiro.md#kiro-cli-v2-のセッションのモデルと-effort) を参照してください。
 
 組織が Claude Sonnet のような中位のモデルだけを提供し、Opus がない場合は次のようにします。
 
@@ -360,7 +366,7 @@ aidlc config runtime --reset --yes
 `/aidlc --doctor` は、同じ探査を `Runtime hook PATH` の行として表示します。コマンドが現在のシェルの PATH にしかないが、このプロジェクトのフックが発火している（`.aidlc-engine/hooks-health/` の下に、それ以降終了していない起動から、過去 10 分以内の古くないハートビートがある）場合、その行は合格となり、最後に発火した時刻を示します。ハーネスは明らかにその PATH をフックに渡しているからです。そうでなければ警告し、コマンドが見つかったディレクトリを示し、端末から起動したハーネスは変更不要であることと、`.bashrc` や `.zshrc` を編集してもこの確認は変わらないことを伝えます。
 
 ハーネスの CLI の確認は、対応するハーネスについて `claude`、`kiro-cli >= 2.6.0`、`codex >= 0.145.0`、`opencode` を必要とします。Copilot CLI と Cursor の `agent` CLI は、それらのインストールが VS Code や IDE だけで動かされることがあるため advisory です。
-`kiro-ide` 配布は別の CLI を必要としません。そこでは `kiro-cli` は任意で、端末から AI-DLC を実行する場合にだけ必要で、ある場合は 2.24.1 に対して確認されます。
+Kiro 配布（`--harness kiro`）は別の CLI を必要としません。そこでは `kiro-cli` は任意で、端末から AI-DLC を実行する場合にだけ必要で、ある場合は 2.24.1 に対して確認されます。
 
 <a id="provider-diagnostics"></a>
 
@@ -434,14 +440,14 @@ aidlc config trust --kiro-cli-workflows off --yes   # Kiro CLI; or: on
 aidlc config trust --kiro-terminal powershell --yes   # Kiro IDE on Windows
 ```
 
-Kiro IDE では、`--show` と `--check` は Kiro の Workflows スイッチも読みます（Kiro のユーザー設定の `kiroAgent.workflows.enabled` なので、すべてのプロジェクトに及びます。これが on の間、AI-DLC のレビューとヘルパーは動きません）。`--kiro-workflows off|on` はその 1 つのキーだけを変え、ファイルのほかのバイトはすべて保ちます。Workflows が on で、このコンピューターでまだ回答していない間は、セットアップが 1 回尋ね、`aidlc config --yes` はそれを off にします。回答は AI-DLC のインストールフォルダの `kiro-ide-workflows` に保持されるため、ほかのプロジェクトが再び尋ねることはありません。その設定ファイルに AI-DLC が読み進められないエラーがある場合、Kiro は Workflows を on と読むことがあるため、`--show` は読めなかったと伝え、`--check` とセットアップはファイルが再び読めるまで（以前の回答にかかわらず）警告し、次の Kiro IDE のチャットが 1 回伝えます。そのファイルのエラーを直してください。同じ Kiro の行で、`--show` と `--check` は Kiro CLI 自身の Workflows スイッチ（Kiro CLI の設定の `chat.enableWorkflows`。`kiro-cli settings` を通じて読みます）も読みます。これは Kiro CLI のチャットで同じツールを取り上げます。`--kiro-cli-workflows off|on` はそれを Kiro CLI を通じて設定し、その回答は Kiro IDE のものとは別に `kiro-cli-workflows` に保持されます。応答する Kiro CLI がない場合は表示されません。[Kiro の Workflows 機能は AI-DLC のレビューと補助を止める](harnesses/kiro-ide.md#kiro-の-workflows-機能は-ai-dlc-のレビューと補助を止める) を参照してください。
+Kiro IDE では、`--show` と `--check` は Kiro の Workflows スイッチも読みます（Kiro のユーザー設定の `kiroAgent.workflows.enabled` なので、すべてのプロジェクトに及びます。これが on の間、AI-DLC のレビューとヘルパーは動きません）。`--kiro-workflows off|on` はその 1 つのキーだけを変え、ファイルのほかのバイトはすべて保ちます。Workflows が on で、このコンピューターでまだ回答していない間は、セットアップが 1 回尋ね、`aidlc config --yes` はそれを off にします。回答は AI-DLC のインストールフォルダの `kiro-ide-workflows` に保持されるため、ほかのプロジェクトが再び尋ねることはありません。その設定ファイルに AI-DLC が読み進められないエラーがある場合、Kiro は Workflows を on と読むことがあるため、`--show` は読めなかったと伝え、`--check` とセットアップはファイルが再び読めるまで（以前の回答にかかわらず）警告し、次の Kiro IDE のチャットが 1 回伝えます。そのファイルのエラーを直してください。同じ Kiro の行で、`--show` と `--check` は Kiro CLI 自身の Workflows スイッチ（Kiro CLI の設定の `chat.enableWorkflows`。`kiro-cli settings` を通じて読みます）も読みます。これは Kiro CLI のチャットで同じツールを取り上げます。`--kiro-cli-workflows off|on` はそれを Kiro CLI を通じて設定し、その回答は Kiro IDE のものとは別に `kiro-cli-workflows` に保持されます。応答する Kiro CLI がない場合は表示されません。[Kiro の Workflows 機能は AI-DLC のレビューと補助を止める](harnesses/kiro.md#kiro-の-workflows-機能は-ai-dlc-のレビューと補助を止める) を参照してください。
 
-Windows では、Kiro IDE はエージェントのコマンドを既定の端末プロファイル（Kiro のユーザー設定の `terminal.integrated.defaultProfile.windows`）で実行します。それがコマンドプロンプト（Kiro はコマンドが 1 秒以内に終わった場合にだけその返答を表示するため、AI-DLC の返答のほとんどが空で返ってきます）で、このコンピューターでまだ回答していない間は、セットアップが PowerShell にするかを 1 回尋ね、`aidlc config --yes` がそれを設定し、`--kiro-terminal powershell` は単独でそれを設定します（すでに PowerShell ならそう伝えます）。どれもその 1 つのキーだけを変え、ファイルのほかのバイトはすべて保ち、回答は AI-DLC のインストールフォルダの `kiro-ide-terminal` に保持されます。[Windows で Kiro のターミナルが Command Prompt のとき](harnesses/kiro-ide.md#windows-で-kiro-のターミナルが-command-prompt-のとき) を参照してください。
+Windows では、Kiro IDE はエージェントのコマンドを既定の端末プロファイル（Kiro のユーザー設定の `terminal.integrated.defaultProfile.windows`）で実行します。それがコマンドプロンプト（Kiro はコマンドが 1 秒以内に終わった場合にだけその返答を表示するため、AI-DLC の返答のほとんどが空で返ってきます）で、このコンピューターでまだ回答していない間は、セットアップが PowerShell にするかを 1 回尋ね、`aidlc config --yes` がそれを設定し、`--kiro-terminal powershell` は単独でそれを設定します（すでに PowerShell ならそう伝えます）。どれもその 1 つのキーだけを変え、ファイルのほかのバイトはすべて保ち、回答は AI-DLC のインストールフォルダの `kiro-ide-terminal` に保持されます。[Windows で Kiro のターミナルが Command Prompt のとき](harnesses/kiro.md#windows-で-kiro-のターミナルが-command-prompt-のとき) を参照してください。
 
 Codex では、この確認は `$CODEX_HOME/config.toml` にプロジェクト固有の信頼のシードのエントリの完全な集合があることを要求します。対応する修正は 2 つです。TUI の `Trust all and continue` を 1 回通すか、`<PROJECT_DIR>` を置き換えて完全なシードをマージするかです。それまで、Codex のフックは 1 つも発火しません。
 `--dangerously-bypass-hook-trust` は信頼されていないフックを発火させず、2 つ目のシードの集合を追記すると不正な TOML になります。
 
-`kiro-ide` 配布では、信頼はコンダクターの `permissions`（`.kiro/agents/aidlc-aidlc.md`）に含めて出荷されるため、確認はそこに何も追加しません。Kiro IDE 1.x は `.vscode/settings.json` の `kiroAgent.trustedCommands` をもう読みません。`--show` は、選んだハーネスの信頼と許可リストのファイルを一覧します。
+Kiro 配布では、信頼はコンダクターの `permissions`（`.kiro/agents/aidlc-aidlc.md`）に含めて出荷されるため、確認はそこに何も追加しません。Kiro IDE 1.x は `.vscode/settings.json` の `kiroAgent.trustedCommands` をもう読みません。`--show` は、選んだハーネスの信頼と許可リストのファイルを一覧します。
 
 Copilot では、確認は Copilot CLI の `trustedFolders`（`COPILOT_HOME` の下、なければ Windows では `%USERPROFILE%\.copilot`、それ以外では `~/.copilot` の `config.json`）を読み、それがプロジェクトを覆っていなければ警告します。プロジェクトより上のフォルダも数えます。VS Code はその一覧を決して読みません。そのフックには信頼されたワークスペースと on の Chat: Use Hooks 設定が必要で、AI-DLC からはそれが見えないため、Trust の行はそれらを示します。CLI がプロジェクトを信頼していない場合、`aidlc config trust`（とセットアップの手順）がその方法を伝えます。プロジェクトで一度 `copilot` を実行し、「Yes, and remember this folder for future sessions」を選びます。フォルダを信頼するとそのコードが実行できるようになるため、AI-DLC が CLI の `config.json` を自分で編集することは決してありません。
 
@@ -491,7 +497,7 @@ aidlc config flags --reset --project --yes
 1 つを記録またはクリアすると、変わったものだけを、それを元に戻すコマンドと、切り替えた検査についての行（さらにまだ残っているセットアップの手順）とともに表示します。`--json` と `--quiet` の出力は変わりません。
 使用量の追跡、センサー、学びを除くすべてのバイパスは、その人から検査を取り上げるため、それが on の間、AI-DLC はそれを 1 行で伝えます。次のステップで、すべてのチャットの開始時に（セッション開始時の文脈を表示しない opencode を除く）、`--show` で、そして doctor の Flags の行で伝えます。その行は、検査、いつからか、どう設定されたか、それを on に戻す `--clear-bypass` のコマンドを示します（[CLI コマンド](12-cli-commands.md) の「環境変数による無効化スイッチ」を参照）。
 
-これらのうち 4 つは、マシン全体についてガードを off にします。問題が 1 つのマシンではなく 1 件の作業である場合、`/aidlc config set guard.<fence> off` は、その作業についてだけ 1 つのガードを下げ、それを記録し、次の作業では元に戻します。[Guard Policy](13-customization.md#guard-policy) と [5 つの個別ガード](13-customization.md#the-five-fences) を参照してください。
+これらのうち 4 つは、マシン全体についてガードを off にします。問題が 1 つのマシンではなく 1 件の作業である場合、`/aidlc config set guard.<fence> off` は、その作業についてだけ 1 つのガードを下げ、それを記録し、次の作業では元に戻します。[Guard Policy](13-customization.md#guard-policy) と [5 つの個別ガード](13-customization.md#5-つの個別ガード) を参照してください。
 
 <a id="project-choices"></a>
 
@@ -561,6 +567,8 @@ aidlc config --project-dir "$PWD" --harness claude --mcp none \
   Updated. Your open work (default/add-login) carries on.
 ```
 
+このコンピューターより新しいリリースで設定したプロジェクトに、コンピューター上の古いリリースのファイルを取り込む更新は実行されません。何も変更せず、そのリリースへのアップデートか、このコンピューターの版にプロジェクトを戻すためのピンの手順を示します。
+
 新しいリリースが、すでに終えたステージを以前とは違う方法で行い、あなたのものが何も変わっていない場合、あなたの作業はそのまま有効で、やり直しを求められることはありません。そのステージが以前は必要なかった文書を今は必要とする場合は、次のステップがそれを 1 回伝えます。例えば "AI-DLC now does Functional Design differently from when yours ran; your work stands, and `/aidlc --stage functional-design` goes back to it (the stages after it reopen too)." です。そうでなければ伝えられず、`/aidlc --status` がその行を示します。あなた自身の作業への変更は、通常どおりの質問を保ちます。
 
 ファイルが別のリリースから来た場合、次の行が戻し方を伝えます。
@@ -579,7 +587,7 @@ aidlc config --project-dir "$PWD" --harness claude --mcp none \
 - プラグインが compose したファイルと記録されたステージの寄与。その後、グラフ、ランナー、スコープ、コンパイル済みの表の面を再生成する
 - 上流が書いたオーケストレータの文章。そのコンパイル済みのステージとスコープの領域は、保ったプロジェクトの compose から組み直す
 - AI-DLC が管理するフォルダの中にホストのツールが自分でインストールするもの。例えば opencode が最初の起動時に `.opencode/` の下に書く `package.json`、`.gitignore`、`node_modules/`（リンクを含む）。config がこれらをコピーしたり、所有したり、削除したりすることは決してない
-- Kiro CLI が 3.0 エンジンのためにアップグレードした `.kiro/agents` のエージェントファイル（Kiro は置き換えた各ファイルをその横に `.json.bak`、次に `.json.bak.1` と続けて残す）。更新はそれらを Kiro が残したとおりに保ち、そのことを 1 行で伝え、リリースの残りを取り込む。`aidlc config --harness kiro --force` はリリースの版を取り込み、Kiro は次に 3.0 エンジンで起動したときにそれらを再びアップグレードする。リリースがそのようなファイルの許可する内容を変える場合（Kiro がアップグレード元にしたファイルにあった allow のエントリを落とすか、deny のエントリを加える場合）、更新は自分でリリースの版を戻す。ただし、Kiro が次の 3.0 の起動時に自分で再びそれをアップグレードすること（その自動アップグレードが on であること。3.0 での Kiro の最初の起動時に **Enable auto-upgrade** が保存するとおり、あなた自身の Kiro の設定で `chat.enableAutoAgentUpgrade` が true）、そのファイルが AI-DLC がそこに書いたものであること、Kiro のコピーがほかのフィールドを保っていることが条件である。そうでなければ Kiro のコピーを保ち、そのファイルがまだ古いリリースが許可していたものを許可していることと、`--force` でリリースの版を取り込めることを 1 行で伝える
+- Kiro CLI が 3.0 エンジンのためにアップグレードした `.kiro/agents` のエージェントファイル（Kiro は置き換えた各ファイルをその横に `.json.bak`、次に `.json.bak.1` と続けて残す）。更新はそれらを Kiro が残したとおりに保ち、そのことを 1 行で伝え、リリースの残りを取り込む。`aidlc config --harness kiro-v2 --force` はリリースの版を取り込み、Kiro は次に 3.0 エンジンで起動したときにそれらを再びアップグレードする。リリースがそのようなファイルの許可する内容を変える場合（Kiro がアップグレード元にしたファイルにあった allow のエントリを落とすか、deny のエントリを加える場合）、更新は自分でリリースの版を戻す。ただし、Kiro が次の 3.0 の起動時に自分で再びそれをアップグレードすること（その自動アップグレードが on であること。3.0 での Kiro の最初の起動時に **Enable auto-upgrade** が保存するとおり、あなた自身の Kiro の設定で `chat.enableAutoAgentUpgrade` が true）、そのファイルが AI-DLC がそこに書いたものであること、Kiro が書いたコピーに誰も手を加えていないことが条件である。Kiro がファイルに書いた `kiroUpgrade` の印がファイルの内容と一致している必要がある。印がないコピーでは、`tools`、`hooks`、`permissions` 以外のすべてのフィールドが元のファイルと一致している必要がある。そうでなければ Kiro のコピーを保ち、そのファイルがまだ古いリリースが許可していたものを許可していることと、`--force` でリリースの版を取り込めることを 1 行で伝える。リリースにそのファイルが含まれなくなり、アップグレード元が AI-DLC の書いたファイルで、印が引き続き一致している場合、更新はほかの廃止されたファイルと同じようにそのファイルを削除する。Kiro のバックアップは残し、そのことを 1 行で伝える
 
 `aidlc/` の下では、インストールと更新がコピーするのはそれらの種だけです。クローンの識別情報、セッション、エンジンの健全性、その他のマシンごとの状態は、インストール済みのランタイムからコピーされることも、インストールの基準に記録されることもありません。
 
@@ -610,12 +618,12 @@ Claude では、更新は AI-DLC のフックの登録を同梱のイベント�
 | `.kiro/settings/mcp.json` / `mcpServers` | Kiro CLI | `.mcp.json` と同じくサーバーごとに扱う。あなたが変えていない AI-DLC のサーバーだけリリースに追従する。あなたが追加したサーバーと、あなたが有効にした同梱のサーバーは保つ。セットアップの時点でプロジェクトがすでに持っていたファイルは拒否せずにマージする |
 | `AGENTS.md` | Kiro CLI、Kiro IDE、Codex、Cursor、OpenCode、Copilot | 印付きのブロックを 1 つ。ハーネスに依存せず共有される（`shared: "identical"`）。例外は Copilot で、そのブロックは `@` の import を持つ。プロジェクトの指示を保つ |
 | `opencode.json` | OpenCode | `json-entries`: AI-DLC のエントリ（`$schema`、その `skills.paths` と `instructions` の文字列、その `permission` のルール）を存在しない場合にだけ追加し、チーム自身のコマンドについてのルール（`rm -r...` と `git push` の前の確認）は対応表の先頭に追加して、その後のチームのルールが引き続き決めるようにする。チームのモデル、プロバイダー、独自の指示とルール、コメント、レイアウトを保つ。AI-DLC が書いたものを記録し、まだその値を持つエントリだけを追従または廃止する。以前のリリースで AI-DLC がまるごと書いたファイルは取り込む。コピーのランタイムはこのファイルを含めない。そのセットアップ（またはセットアップが一度も実行されなかった場合は最初のセッション）が AI-DLC の部分を追加する |
-| `.vscode/settings.json` | Copilot | `jsonc-settings`: プロジェクトが設定していない場合にだけ `chat.agent.maxRequests`（200）を追加する。ほかの人が設定した値、ほかのキー、コメントは決して変えない。AI-DLC が追加したものだけを記録し、廃止するときは AI-DLC が書いた値を持っている間だけ削除する。一度追加した後、チームが保持しているファイルからそのキーを取り除いた場合は、再び追加しない。コピーのランタイムはこのファイルを含めない |
+| `.vscode/settings.json` | Copilot | `jsonc-settings`: `chat.agent.maxRequests`（200）と `chat.useHooks`（true）を、それぞれプロジェクトが設定していない場合にだけ追加する。ほかの人が設定した値、ほかのキー、コメントは決して変えない。AI-DLC が追加したものだけを記録し、廃止するときは AI-DLC が書いた値を持っている間だけ削除する。一度追加した後、チームが保持しているファイルからそのキーを取り除いた場合は、再び追加しない。コピーのランタイムはこのファイルを含めない |
 
 **プロジェクトに複数のハーネスを置く。** エンジンのディレクトリが異なり、専有の管理ブロックを共有しない場合、ハーネスは共存できます。`AGENTS.md` は、Kiro CLI、Kiro IDE、Codex、Cursor、OpenCode の間で中立かつバイト単位で同一（`shared: "identical"`）なので、それらのうちエンジンのディレクトリが異なるものは共存できます。Codex のハーネス固有のオンボーディングは、プロジェクトが信頼されている場合、プロジェクトの `.codex/config.toml` の `developer_instructions` を通じて注入され、`.codex/onboarding.md` がその読めるコピーです。
 Claude Code はどのハーネスとも共存できます。Copilot の `AGENTS.md` は専有のままです。そのブロックを出荷する別のハーネスと組み合わせると、どちらを先にインストールしたかにかかわらず `cannot coexist in one project` で拒否されます。
-Kiro CLI と Kiro IDE は引き続き `.kiro/` を共有し、OpenCode と Copilot は `.aidlc/` を共有するため、それらの組は共存できません。Kiro CLI と Kiro IDE は代わりに互いを置き換えられます。どちらか一方を持つプロジェクトで、`aidlc config --harness kiro-ide`（または `--harness kiro`）は `.kiro/` をその場でもう一方に切り替えます。この切り替えは、インストール済みの行の所有の基準から計画される更新です。その行だけが出荷したファイルを削除し、`aidlc/` を保ち、置き換えまたは削除することになるローカルで変更されたファイルを競合として報告し、ほかの更新と同じく、作業が開いている間でも実行されます。
-`kiro-ide` への切り替えは、AI-DLC が所有しないすべての `.kiro/hooks/*.json` ファイルを示します。Kiro はそれらを、v3 エンジン（`kiro-cli --v3`）と Kiro IDE で実行します。そのようなファイルがある場合、切り替えはそのファイルの集合そのものをあなたが承認した場合にだけ適用されます。端末でプロンプトに答えるか、`--dry-run` で切り替えを実行してファイルを確認し、その dry run が表示する `--plan-token` で適用してください。その確認の後にフックのファイルが追加、削除、改名、変更されると切り替えは止まります。切り替えがトランザクションのロックを取る前や、ファイルをコミットしている間に現れたものも含み、その場合は切り替えをロールバックします。`.kiro/hooks` がリンクやファイルの場合（その下の何かを読む前）、または AI-DLC が所有しないフックのエントリがリンクや通常ファイル以外のものの場合、切り替えはそれをたどらずに拒否します。切り替えにはその基準（`.kiro/tools/data/aidlc-manifest.json`）が必要です。それがなければ、先に `aidlc config --harness <installed>` でインストール済みの行を更新してください。AI-DLC がそこに出荷するファイルだけを一覧するようになる前に記録された基準も同様で、更新がそれを最新にします。切り替えが壊れたものを変えることは決してありません。自分で脇へ移し（表示される手順がその完全なパスを示します）、それからその更新を実行してください。信頼の確認をクリアする切り替えは、それを再び記録する `config trust --harness <row>` のコマンドを示します。`--harness` なしで `--from` で渡したリリースが行を切り替えることはありません。OpenCode と Copilot はこの方法では切り替えられません。ルートのブロックが共有されていない古いインストール済みのハーネスについては、`predates shared onboarding` のエラーが、先に `aidlc config --harness <name>` で更新することを提案します。これは古い兄弟のためのヒントで、更新すれば共存できるという約束ではありません。その後も拒否される場合、その兄弟のブロックは専有です。Copilot のブロックは更新後も専有のままです。
+Kiro CLI と Kiro IDE は引き続き `.kiro/` を共有し、OpenCode と Copilot は `.aidlc/` を共有するため、それらの組は共存できません。Kiro CLI (V2) と Kiro は互いを置き換えられます。どちらか一方が入っているプロジェクトで、`aidlc config --harness kiro`（または `--harness kiro-v2`）を実行すると、`.kiro/` がその場でもう一方に切り替わります。通常の `aidlc config` は既存の Kiro ハーネスを維持します。Kiro CLI (V2) のプロジェクトで `--harness kiro` を指定すると Kiro に切り替わります。端末では事前に確認し、`--yes` を付けると切り替えを一度告知して実行します。端末なし、または `--quiet` や `--json` を使った実行では何も変更せず、`--yes` 付きで切り替えるコマンドと、`--harness kiro-v2` で更新するコマンドの両方を表示します。dry run の `--plan-token` を使えば、計画どおりに切り替わります。Kiro CLI (V2) プロジェクトを更新するスクリプトでは `--harness kiro-v2` を渡してください。AI-DLC 2.11.3 以前と、2026-11-04 および 2026-11-05 の 2.11.4 プレビューでは名前の対応が異なります。Kiro CLI (V2) は `--harness kiro`、Kiro は `--harness kiro-ide` で、`kiro-v2` は認識されません。`--harness kiro-ide` はそれらのリリースでもこのリリースでも Kiro を指します。それらのうち 2.11.1 以降のコピー版のツールが更新を新しいファイル側の config に委ねる場合（[コピー経路](#コピー経路) を参照）、`--harness kiro` は Kiro CLI (V2) として渡されます。Kiro プロジェクトでの切り替えでは、呼び出したツールの名前で同様に確認します。端末では事前に確認し、`--yes` 付きなら一度告知して切り替えます。端末なし、または `--quiet` や `--json` を使った実行では何も変更せず、そのツールで使える `--yes` 付きの切り替えと `--harness kiro-ide` 付きの更新を両方表示します。dry run の `--plan-token` で計画どおりに切り替えられます。2.11.0 以前のコピー版のツールは更新を委ねず、`--harness kiro` を自分で Kiro CLI (V2) と解釈し、こうした確認は出しません。この切り替えは、インストール済みの行の所有の基準から計画される更新です。その行だけが出荷したファイルを削除し、`aidlc/` を保ち、置き換えまたは削除することになるローカルで変更されたファイルを競合として報告し、ほかの更新と同じく、作業が開いている間でも実行されます。
+Kiro CLI が 3.0 エンジン向けにアップグレードした `.kiro/agents` のエージェントファイルは、アップグレード元が AI-DLC の書いたファイルで、Kiro のコピーに誰も手を加えていなければ（`kiroUpgrade` の印がまだ内容と一致していれば）、ローカルの変更に数えません。Kiro への切り替えではほかのファイルと一緒にそれを削除し、Kiro の `.json.bak` のバックアップは残します。そのことは 1 行で表示されます。Kiro が印を付けていないコピーは競合のままです。Kiro への切り替えでは、AI-DLC が所有しないすべての `.kiro/hooks/*.json` ファイルを示します。Kiro はそれらを、v3 エンジン（`kiro-cli --v3`）と Kiro IDE で実行します。そのようなファイルがある場合、切り替えはそのファイルの集合そのものをあなたが承認した場合にだけ適用されます。端末でプロンプトに答えるか、`--dry-run` で切り替えを実行してファイルを確認し、その dry run が表示する `--plan-token` で適用してください。その確認の後に AI-DLC が所有しないフックのファイルが追加、削除、改名、変更されると切り替えは止まります。切り替えがトランザクションのロックを取る前や、ファイルをコミットしている間に現れたものも含み、その場合は切り替えをロールバックします。取り除くプラグイン自身の登録は、切り替えが認識して一覧から外します。変更によってそのプラグインのものと認識できなくなった場合もロールバックします。登録が削除された場合は Kiro が実行するものが減るため、切り替えは止まりません。`.kiro/hooks` がリンクやファイルの場合（その下の何かを読む前）、または AI-DLC が所有しないフックのエントリがリンクや通常ファイル以外のものの場合、切り替えはそれをたどらずに拒否します。切り替えにはその基準（`.kiro/tools/data/aidlc-manifest.json`）が必要です。それがなければ、先に `aidlc config --harness <installed>` でインストール済みの行を更新してください。AI-DLC がそこに出荷するファイルだけを一覧するようになる前に記録された基準も同様で、更新がそれを最新にします。切り替えが壊れたものを変えることは決してありません。自分で脇へ移し（表示される手順がその完全なパスを示します）、それからその更新を実行してください。信頼の確認をクリアする切り替えは、それを再び記録する `config trust --harness <row>` のコマンドを示します。`--harness` なしで `--from` で渡したリリースが行を切り替えることはありません。OpenCode と Copilot はこの方法では切り替えられません。ルートのブロックが共有されていない古いインストール済みのハーネスについては、`predates shared onboarding` のエラーが、先に `aidlc config --harness <name>` で更新することを提案します。これは古い兄弟のためのヒントで、更新すれば共存できるという約束ではありません。その後も拒否される場合、その兄弟のブロックは専有です。Copilot のブロックは更新後も専有のままです。
 別のインストール済みのハーネスが `AGENTS.md` を共有している間は、それをもう共有と宣言しない更新元も拒否されます: `refusing to refresh <harness> from a release whose AGENTS.md is not shared`。ブロックを共有と宣言するリリースを使ってください。`--force` はこのガードを迂回できません。
 別のリリースの兄弟が所有する共有の `AGENTS.md` のブロックは、後回しにした更新ではなく競合です。エラーは更新の順序を示します。選んだハーネスを兄弟と同じリリースから更新するか、先に兄弟を選んだリリースから更新してください。
 Cursor の手動コピーのインストーラーは単一ハーネス用です（専用の `AIDLC CURSOR` のマーカーがあり、`aidlc config` の所有の基準がない）。複数のハーネスを持つプロジェクトでは、代わりに `aidlc config --harness cursor` で Cursor を追加しなければなりません。
@@ -652,10 +660,12 @@ config が成功すると、ホストごとの次の手順を表示します。
 | ハーネス | 次の手順 |
 |---------|-----------|
 | Claude Code | このプロジェクトで Claude Code を開き（すでにこのフォルダで開いている場合は終了してから再び起動し）、`/aidlc --doctor` を実行する |
-| Kiro CLI | `kiro-cli --v2` を実行し（Kiro CLI 2.21.4 以降。それより古い場合は [Kiro CLI](harnesses/kiro-cli.md#前提条件) を参照）、次に `/aidlc --doctor` を実行する |
+| Kiro CLI | `kiro-cli --v2` を実行し（Kiro CLI 2.21.4 以降。それより古い場合は [Kiro CLI (V2) の前提条件](harnesses/kiro.md#kiro-cli-v2-の前提条件) を参照）、次に `/aidlc --doctor` を実行する |
 | Kiro IDE | Kiro IDE でこのプロジェクトを開く。ウィンドウの上部に Restricted Mode のバナーが表示されていて、このフォルダの内容を知っている場合は、そこで Manage、次に Trust を選ぶ。コマンドパレット（Ctrl+Shift+P、macOS では Cmd+Shift+P）から `Developer: Reload Window` を実行し、チャットパネルのエージェントピッカーで aidlc エージェントを選び、`/aidlc --doctor` を実行する（Kiro CLI では、代わりにプロジェクトで `kiro-cli --v3` を起動する。Kiro がこのワークスペースを信頼するか尋ね、このフォルダの内容を知っている場合は "Trust, continue" を選ぶ。その後 `/aidlc --doctor` を実行する） |
 | Codex CLI | `codex` を実行し（フックについて尋ねられたら Trust all and continue を選ぶ）、次に `$aidlc --doctor` を実行する |
 | OpenCode | `opencode` を実行し、次に `/aidlc --doctor` を実行する |
+
+Kiro の行（Kiro IDE と v3 の Kiro CLI）では、`PATH` 上に Kiro CLI 2.24.1 以降があり、Kiro IDE の端末の外で config を実行した場合、次の手順に Kiro CLI が先に出ます。このプロジェクトで `kiro-cli --v3` を起動し、`/aidlc --doctor` を実行してください。その後に Kiro IDE の手順が続きます。
 
 <a id="update-and-version-selection"></a>
 
@@ -666,22 +676,23 @@ config が成功すると、ホストごとの次の手順を表示します。
 | `aidlc update` | マシンのチャネルの最新のリリースを、すべてのハーネスの完全なランタイムとともにインストールし、原子的に有効にする。`--version <version>`、`--channel <stable\|preview>`、`--from <release-dir>`、`--release-base-url <url>`、`--release-api-url <url>`、`--ca-bundle <path>`、`--offline`、`--dry-run` を受け付ける。 |
 | `aidlc update --check` | インストールせずに、チャネルの更新のメタデータを更新する。チャネルに実行中のものより新しいリリースがあれば 5、最新なら 0（チャネルの最新より新しいリリースを実行中なら最新とみなす）、利用できない／オフラインなら 3、確認が無効なら 1 を返す。 |
 | `aidlc use <version>` | 保持されていなければ正確な安定版またはプレビュー版をインストールし、プロジェクトのファイルを変えずに、それをマシンのアクティブな版にする。 |
-| `aidlc config --channel [stable\|preview]` | マシンのリリースのチャネルを設定する。値がなければそれを表示する。 |
+| `aidlc version` | このマシンでアクティブなリリースを `aidlc X.Y.Z (runtime X.Y.Z)` と表示する。ピンで固定したプロジェクトでも、コマンド自体はマシンでアクティブな版で動く。そのプロジェクトの端末で実行すると、ピンも標準エラー出力に表示する（`aidlc: this project is pinned to aidlc 2.10.0, which runs its workflow (machine active: 2.9.0)`）。出力をリダイレクトまたは取得した場合は、版の行だけを出す。`--json` では `pinnedVersion` を追加する。update はアクティブにする版をこの出力と照合するため、標準出力の行はどのフォルダでも同じ |
+| `aidlc config --channel [stable\|preview]` | マシンのリリースチャネルを設定する。値がなければ表示する。別のチャネルのリリースから設定すると、次の `aidlc update` の動作を表示する。新しいリリースがある場合は `aidlc update moves to <version> now` と表示し、なければ新しいリリースを待つことと、いますぐ移る方法を示す |
 | `aidlc config --pin <version>` | 必要なら正確な版をインストールして検証し、その後 `.aidlc-version` を原子的に書き、マシンローカルの解決先を記録し、マシンのアクティブなポインターを変えずにプロジェクトのピンを登録する。 |
 | `aidlc config --unpin` | `.aidlc-version`、そのマシンローカルの解決先、そのレジストリのエントリを削除する。 |
 | `aidlc config --statusline <on\|off>` | AI-DLC の進捗をステータスラインに表示するか、取り除き、そのことを 1 行で伝える。Claude Code: あなた自身の `.claude/settings.local.json`。Codex: プロジェクトの全員に効く共有の `.codex/config.toml`。両方がインストールされている場合は `--harness <claude\|codex>` で一方を選ぶ。 |
 | `aidlc config ... --download` | このマシンにない場合、どの config のコマンドにも、プロジェクトが必要とするリリースを取得させる。固定されたリリース、なければそのファイルがすでに持っているリリース。ネイティブでは、`--pin` と同じくそのリリースをインストールして登録する。コピーしたプロジェクトでは `aidlc-copy-runtime-X.Y.Z.tar.gz` をダウンロードする。チェックサムと、`gh` がインストールされていればリリースの attestation を検証してから、コマンドを完了する。`--release-base-url` と `--ca-bundle` はミラーを選ぶ。端末では代わりに config が尋ねる。スクリプトにはフラグが必要。 |
 
 人向けのライフサイクルの出力は、完了した事実をそれぞれ述べます。update は、旧から新への版の確認、検証済みのダウンロード、原子的な切り替え、保持した以前の版、刈り込んだ保護されていないリリース、プロジェクトの更新の案内を報告します。
-何もしない場合は `You're on the latest version of aidlc (<version>).` と伝えます。`--dry-run` は `Would update aidlc from <old> to <new>.`、何も変わらない場合は `You're on the latest version of aidlc (<version>); nothing to update.` と伝えます。プレビューのチャネルでは、更新の行は `preview releases` と `latest preview version` と言います。素の `aidlc update` が、実行中のものより古いリリースをインストールすることは決してありません。安定版を追い、より新しいプレビューを実行しているマシンでは、何も変えずに `You're on <preview>, newer than the latest stable <x.y.z>, so there's nothing to update.` と伝え、続いて安定版に戻る方法（`aidlc update --channel stable`）とプレビューを受け取り続ける方法（`aidlc config --channel preview`）を示します。より新しい安定版が出荷されると、そちらに移ります。マシンが追うチャネルへの、もう一方のチャネルのリリースからの更新は `Switched release channel from <a> to <b>.` を追加します。1 回の実行だけもう一方のチャネルへ移る更新（`--channel`、`--version`、`--from`）は、マシンがそのチャネルを追っていることを、同じ 2 つの進め方とともに伝えます。`aidlc use` は `Now using` と `Already using` を区別し、uninstall はどのマシンの状態を削除または保持したかを正確に述べます。JSON と quiet のメッセージは、安定した機械向けの契約を保ちます。update の JSON は `channel` を持ち、切り替え時は `channelSwitch` も持ちます。
+何もしない場合は `You're on the latest version of aidlc (<version>).` と伝えます。`--dry-run` は `Would update aidlc from <old> to <new>.`、何も変わらない場合は `You're on the latest version of aidlc (<version>); nothing to update.` と伝えます。プレビューのチャネルでは、更新の行は `preview releases` と `latest preview version` と言います。素の `aidlc update` が、実行中のものより古いリリースをインストールすることは決してありません。安定版を追い、より新しいプレビューを実行しているマシンでは、何も変えずに `You're on <preview>, newer than the latest stable <x.y.z>, so there's nothing to update.` と伝え、続いて安定版に戻る方法（`aidlc update --channel stable`）とプレビューを受け取り続ける方法（`aidlc config --channel preview`）を示します。より新しい安定版が出荷されると、そちらに移ります。1 回の実行だけもう一方のチャネルへ移る更新（`--channel`、`--version`、`--from`）は、マシンがそのチャネルを追っていることを、同じ 2 つの進め方とともに伝えます。`aidlc use` は `Now using` と `Already using` を区別し、uninstall はどのマシンの状態を削除または保持したかを正確に述べます。JSON と quiet のメッセージは、安定した機械向けの契約を保ちます。update の JSON は `channel` を持ち、切り替え時は `channelSwitch` も持ちます。
 
-update は、アクティブなポインターを変える前に候補をダウンロードし、完全に検証します。失敗した更新は、以前の一貫したインストールを自動的に戻します。成功した更新は、以前のアクティブな版と登録されたすべてのプロジェクトのピンを保持し、その後、より古い保護されていない版を自動的に刈り込みます。別個のロールバックや、保持した版を管理するコマンドはありません。戻るには [以前の版に戻す](#go-back-to-an-earlier-version) を参照してください。
+update は、アクティブなポインターを変える前に候補をダウンロードし、完全に検証します。失敗した更新は、以前の一貫したインストールを自動的に戻します。成功した更新は、以前のアクティブな版と登録されたすべてのプロジェクトのピンを保持し、その後、より古い保護されていない版を自動的に刈り込みます。別個のロールバックや、保持した版を管理するコマンドはありません。戻るには [以前の版に戻す](#以前の版に戻す) を参照してください。
 
 <a id="go-back-to-an-earlier-version"></a>
 
 ## 以前の版に戻す
 
-このマシンを以前のリリースに戻すには、`aidlc use <version>` を実行します。例えば `aidlc use 2.10.0` です。マシンがそのリリースを持っていなければダウンロードし、その後 `Now using aidlc 2.10.0 (was 2.11.0; retained locally, no project changes).` と伝えます。ピンのないすべてのプロジェクトは、これで 2.10.0 で動きます。プロジェクトのファイルも 2.10.0 にするには、そのプロジェクトで `aidlc config` を実行してください。`aidlc use 2.11.0` で再び先へ進みます。
+このマシンを以前のリリースに戻すには、`aidlc use <version>` を実行します。例えば `aidlc use 2.10.0` です。マシンがそのリリースを持っていなければダウンロードし、その後 `Now using aidlc 2.10.0 (was 2.11.0; retained locally, no project changes).` と伝えます。ピンのないすべてのプロジェクトは、これで 2.10.0 で動きます。プロジェクトのファイルも 2.10.0 に戻すには、下の手順でそのプロジェクトをピンで固定してください。`aidlc use 2.11.0` で再び先へ進みます。
 
 1 つのプロジェクトを、そこで作業する全員について戻すには、ピンを付けてから更新します。
 
@@ -691,9 +702,9 @@ aidlc config --yes
 git add .aidlc-version
 ```
 
-ピンはプロジェクトを 2.10.0 に切り替え、更新はそのファイルをそのリリースにして、2.10.0 が出荷しないファイルを一覧します。`aidlc config --unpin` で、プロジェクトは再びマシンに従います（[プロジェクトのピンと CI](#project-pins-and-ci)）。
+ピンはプロジェクトを 2.10.0 に切り替え、更新はそのファイルをそのリリースにして、2.10.0 が出荷しないファイルを一覧します。`aidlc config --unpin` で、プロジェクトは再びマシンに従います（[プロジェクトのピンと CI](#プロジェクトのピンと-ci)）。
 
-2.8.0 より前のリリースにはネイティブのリリースがないため、`aidlc use` と `aidlc config --pin` はそれを選べず、`No published native release is available yet` で止まります。コピーしたプロジェクトは、以前のリリースの `aidlc-copy-runtime-X.Y.Z.tar.gz`（2.9.0 から公開）で戻ります。[更新の安全](#refresh-safety) に示すとおりです。
+2.8.0 より前のリリースにはネイティブのリリースがないため、`aidlc use` と `aidlc config --pin` はそれを選べず、`No published native release is available yet` で止まります。コピーしたプロジェクトは、以前のリリースの `aidlc-copy-runtime-X.Y.Z.tar.gz`（2.9.0 から公開）で戻ります。[更新の安全](#更新の安全) に示すとおりです。
 
 <a id="release-channels"></a>
 
@@ -714,20 +725,20 @@ aidlc config --channel preview   # follow the preview stream
 aidlc update                     # newest published preview
 aidlc update --check             # 5 when a newer preview exists
 aidlc config --channel stable    # back to the stable stream
-aidlc update --channel stable    # newest stable now, reported as a channel switch
+aidlc update --channel stable    # newest stable now
 ```
 
 チャネルはマシンローカルです。`aidlc config --channel` は、インストールのルートの下の、更新のキャッシュと `pins.json` の横に `channel` のマーカーを書きます（マーカーがなければ `stable`）。`aidlc uninstall` はそれをほかのマシンの設定とともに保持し、`--purge` は削除します。`aidlc update --channel <c>` は 1 回の実行についてマーカーを上書きします。`--version` と `--from` は、チャネルにかかわらず正確なリリースを選びます。安定版の発見は変わりません（`latest/download` のリダイレクト）。プレビューの発見は、リリースのベース URL の背後にあるリポジトリのリリースを GitHub API で一覧し、プレビューの版の id で最新の公開済みプレリリースを残し、正確な版の経路でそれをインストールします。公開されたリリースのないドラフトとタグは無視されます。
 `github.com` のベース URL では API のエンドポイントを導きます。ほかのホストでは `--release-api-url <url>` か `AIDLC_RELEASE_API_URL` を設定してください。
 API の失敗、レート制限、公開されたプレビューのないリポジトリは、利用できない（exit 3）と報告されます。クライアントが安定版のリリースにフォールバックすることはありません。更新のキャッシュは更新したチャネルを記録するため、キャッシュしたプレビューの結果が安定版の確認に答えることも、その逆もありません。
 
-戻すには `aidlc config --channel stable` です。その後、素の `aidlc update` は、実行中のプレビューより新しい安定版のリリースを待ちます。いますぐ戻すには `aidlc update --channel stable` を実行します。これは id がプレビューより下に並ぶ場合でも最新の安定版をインストールし、チャネルの切り替えを報告します。プレビューの保持は、すべてのリリースが持つ保護（アクティブ、ロールバック、使用中、固定）に加えた有限の範囲です。更新の後、完全な最新のプレビュー 2 つが残り、独自の保護を持たないそれより古いプレビューはすべて刈り込まれます。安定版の保持は変わりません。
+戻すには `aidlc config --channel stable` です。その後、素の `aidlc update` は、実行中のプレビューより新しい安定版のリリースを待ちます。いますぐ戻すには `aidlc update --channel stable` を実行します。これは id がプレビューより下に並ぶ場合でも最新の安定版をインストールします。プレビューの保持は、すべてのリリースが持つ保護（アクティブ、ロールバック、使用中、固定）に加えた有限の範囲です。更新の後、完全な最新のプレビュー 2 つが残り、独自の保護を持たないそれより古いプレビューはすべて刈り込まれます。安定版の保持は変わりません。
 
 版の刈り込みも、記録されたファイルの一覧と空のディレクトリの後片付けを使います。選んだ版に所有されていない、または変更されたパスがある場合、刈り込みは拒否され、ファイルは確認のために残されます。
 
 プロジェクトのピンは、引き続きマシンのチャネルより優先します。`aidlc config --pin <id>` と `.aidlc-version` はプレビューの id を受け付け、固定されたプロジェクトは、マシンが何を追っていても、その正確な保持された版へディスパッチします。
 
-プレビューは、プロジェクトの状態のスキーマの変更を含め、その時点の `main` です。状態のスキーマを上げるプレビューは、安定版のビルドが理解しないプロジェクトの状態を書き、コードはビルドより新しい状態を開くことを拒否します。安定版のリリースが同じスキーマを出荷するまで、そのプロジェクトを安定版に戻すことはできません。プレビューのチャネルは、作り直せるプロジェクトで使うか、プロジェクトを固定してください。
+プレビューは、プロジェクトの状態スキーマの変更を含め、その時点の `main` です。状態スキーマの版を上げるプレビューは、安定版のビルドでは読めないプロジェクトの状態を書きます。どのビルドも、自分が読める版より新しい状態の作業は進めません。ネイティブインストールでは AI-DLC を更新して続けるかを一度尋ねます（「This plan was set up with AI-DLC 2.12 or newer, and this computer has 2.11.5. Want me to update AI-DLC now and carry on?」）。同意すると `aidlc update` を実行し、プロジェクトを更新して、依頼された作業を続けます。コピー、ピンで固定したインストール、パッケージマネージャーで管理されたインストールでは、それぞれ次の手順を 1 つ示します。同じスキーマの安定版が出るまで、そのプロジェクトは安定版に戻せません。プレビューチャネルは作り直せるプロジェクトで使うか、ピンで固定してください。
 
 <a id="project-pins-and-ci"></a>
 
@@ -741,7 +752,7 @@ git add .aidlc-version
 `aidlc config --pin <version>` は、必要ならその版をインストールして検証し、`.aidlc-version` を書き、gitignore された `aidlc/.aidlc-sessions/` のランタイムのディレクトリの下にバイナリの絶対パスの対象を記録し、マシンローカルの `pins.json` に実際のプロジェクトのパスを登録します。
 レジストリの読取りは、ファイルシステムの別名（macOS の `/var` と `/private/var` を含む）を正規化し、JSON の出力は正規化したプロジェクトのパスを報告します。同じ版の同等なキーは 1 つにまとまります。矛盾する同等のものは、`config --pin` か `config --unpin` がそのプロジェクトのすべての別名を整合させるまで、安全側に失敗します。
 
-コミットするのは `.aidlc-version` だけです。安定した `aidlc` のランチャーは、完全性を確認したアクティブなバイナリを起動し、そのディスパッチャーが、固定された完全なバイナリとランタイムを選ぶ前に検証します。存在しない、不正な、改ざんされた、または利用できない対象は、`aidlc config --pin <version>` の対処とともに安全側に失敗し、`aidlc doctor` も同じ状態を報告します。マシンのライフサイクルのコマンドはアクティブなバイナリを使います。`doctor`、`config`、`use` が壊れたピンの背後に閉じ込められることはありません。チームメイトがこのマシンにないリリースへのピンをコミットした場合、プロジェクトでの config のコマンドがそれを示し、`--download`（または端末での yes）が、`config --pin` と同じくそれをインストールして登録してから、コマンドを完了します。
+コミットするのは `.aidlc-version` だけです。安定した `aidlc` のランチャーは、完全性を確認したアクティブなバイナリを起動し、そのディスパッチャーが、ピンで指定したバイナリとランタイム一式を選ぶ前に検証します。セッションの開始時にはすべてを検証し、同じチャットの後続の呼び出しではハッシュの照合以外を毎回行います。そのため、セッション中に生じた破損は次のセッションで検出されます。`aidlc update`、`aidlc use`、`aidlc config --pin`、`aidlc doctor` は毎回すべてを検証します。存在しない、不正な、改ざんされた、または利用できない対象は、`aidlc config --pin <version>` の対処とともに安全側に失敗し、`aidlc doctor` も同じ状態を報告します。マシンのライフサイクルのコマンドはアクティブなバイナリを使います。`doctor`、`config`、`use` が壊れたピンの背後に閉じ込められることはありません。チームメイトがこのマシンにないリリースへのピンをコミットした場合、プロジェクトでの config のコマンドがそれを示し、`--download`（または端末での yes）が、`config --pin` と同じくそれをインストールして登録してから、コマンドを完了します。
 インストール済みの固定のリリースは尋ねずに使われ、それに遅れているファイルは先に更新されます。
 
 ピンはプロジェクトを担うエンジンをすぐに切り替えますが、プロジェクト自身のファイルは、次の `aidlc config` まで最後に更新した版のままです。`config --pin` と `config --unpin` は、作業が開いている間も含め、頼まれたとおりに実行されます。プロジェクトのファイルが、いま追っている版とは別の版にある場合（または版が記録される前のリリースにある場合）、返答は「Run `aidlc config` to finish updating this project.」で終わります。
@@ -797,6 +808,7 @@ bash ./aidlc-offline/install.sh \
 ```
 
 ```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 & .\aidlc-offline\install.ps1 `
   -From .\aidlc-offline -Offline
 ```
@@ -856,7 +868,7 @@ AI-DLC 自身のプラグイン（test-pro とそれに続くもの）は 1 つ�
 codex plugin marketplace add <path>     # Codex CLI
 ```
 
-インストール、`aidlc update`、`aidlc use <version>`、`aidlc rollback` は、アクティブにするリリースからカタログを更新します。まるごと書いてから入れ替えるため、ツールがその半分だけを読むことはありません。更新の後、ツール自身のマーケットプレイスの更新（Claude Code では `/plugin marketplace update aidlc-plugins`）が、同じパスから新しいプラグインの版を読みます。フォルダを置き換えられない場合も、コマンドは成功し、フォルダは以前のカタログを保ち、理由と対処を 1 行で伝えます。Windows で、プログラムがその中のファイルを保持しているかもしれない場合は、Claude Code と Codex を閉じて `aidlc use <version>` を実行してください。ディスクの空き不足のようなほかの原因では、それを直してから実行してください。あなたが自分でフォルダに置いたファイルが置き換えられることは決してなく、その行がそれを示します。以前のリリースの `aidlc update` でこのリリースへ更新したマシンは、次の `aidlc use <version>` か更新でフォルダを受け取ります。ソースのチェックアウトの `dist/plugins/` と、コピーのランタイムの `plugins/` は、コピーのチャネルにとって同じカタログです。
+インストール、`aidlc update`、`aidlc use <version>`、`aidlc system rollback` は、アクティブにするリリースからカタログを更新します。まるごと書いてから入れ替えるため、ツールがその半分だけを読むことはありません。更新の後、ツール自身のマーケットプレイスの更新（Claude Code では `/plugin marketplace update aidlc-plugins`）が、同じパスから新しいプラグインの版を読みます。フォルダを置き換えられない場合も、コマンドは成功し、フォルダは以前のカタログを保ち、理由と対処を 1 行で伝えます。Windows で、プログラムがその中のファイルを保持しているかもしれない場合は、Claude Code と Codex を閉じて `aidlc use <version>` を実行してください。ディスクの空き不足のようなほかの原因では、それを直してから実行してください。あなたが自分でフォルダに置いたファイルが置き換えられることは決してなく、その行がそれを示します。以前のリリースの `aidlc update` でこのリリースへ更新したマシンは、次の `aidlc use <version>` か更新でフォルダを受け取ります。ソースのチェックアウトの `dist/plugins/` と、コピーのランタイムの `plugins/` は、コピーのチャネルにとって同じカタログです。
 
 `aidlc doctor` は、インストール済みと compose 済みのプラグインの状態を報告します。プラグインの変更はプロジェクトの設定で、`aidlc config` を通じて収束します。別の公開のプラグインのコマンドはありません。
 
@@ -905,8 +917,8 @@ codex plugin marketplace add <path>     # Codex CLI
 | Mountpoint for Amazon S3 | ディレクトリの改名と一般的な可変ファイルの更新が使えないため、完全なワークフローは引き続き互換性がない。S3 Express の単一ファイルの改名でもそれらの制限は取り除かれない。[Mountpoint filesystem semantics](https://github.com/awslabs/mountpoint-s3/blob/5e400f788f8cbca028f3314d84ef2df2c7fcf536/doc/SEMANTICS.md) を参照。 |
 | s3fs-fuse | 改名はコピーしてから削除する方式で、原子的ではない。探査が合格しても、クラッシュに安全な一般的な AI-DLC のトランザクションへの対応は確立されない。[s3fs limitations](https://github.com/s3fs-fuse/s3fs-fuse/blob/fc5778fe83b533a9beed9383f3ce99de76207ef9/README.md#L153-L163) を参照。 |
 
-上流の意味論やシミュレーションした失敗は、特定の S3 のマウントの実地の検証ではありません。マウントがこれらの要件を満たせない場合は、互換性のあるローカル／EBS のプロジェクトのストレージを使ってください。[ファイルシステムのトラブルシュート](15-troubleshooting.md#config-fails-with-a-storage-error) を参照してください。
-外部の、または不完全なロックの所有者については、手動の復旧の前に [トランザクションのロックの所有](15-troubleshooting.md#transaction-lock-ownership) に従ってください。
+上流の意味論やシミュレーションした失敗は、特定の S3 のマウントの実地の検証ではありません。マウントがこれらの要件を満たせない場合は、互換性のあるローカル／EBS のプロジェクトのストレージを使ってください。[ファイルシステムのトラブルシュート](15-troubleshooting.md#config-がストレージのエラーで失敗する) を参照してください。
+外部の、または不完全なロックの所有者については、手動の復旧の前に [トランザクションのロックの所有](15-troubleshooting.md#トランザクションのロックの所有) に従ってください。
 
 中断したコミットのロールバックを安全に完了できない場合、証拠はマシンのインストールのルートまたはプロジェクトのルートの下の、名前付きの `.aidlc-recovery-*` の隔離領域に保持されます。`aidlc doctor` がそれを報告します。必要なファイルを回収し、AI-DLC の変更が実行中でないことを確かめてから、一覧されたディレクトリだけを手で削除してください。自動のステージの後片付けが隔離領域を削除することは決してありません。
 
@@ -917,7 +929,7 @@ Windows のアンインストールは、実行中の実行ファイルが自分
 - まだ何も削除されていなければ、失敗した計画は破棄され、アンインストールはディスク上のファイルから改めて計画します。そのため、確認の後に編集されたファイルは保たれます。
 - 削除が始まっていた場合は、同じ計画が再開します。その後に編集されたファイルは保たれます。
 
-`aidlc` コマンド自体（bin の `aidlc.cmd` と `aidlc.exe`、シム、アクティブな版のポインター、アクティブな `aidlc.exe`）は、ほかのすべてのファイルと User PATH のエントリの後、最後に削除されます。そのため、後片付けが失敗しても再試行するためのコマンドが残ります。PATH のエントリがすでにないかもしれないため、`aidlc doctor` が表示する完全なパスでそのコマンドを実行してください（既定では `& "$env:LOCALAPPDATA\aidlc\bin\aidlc.cmd" uninstall`）。失敗がそれらの最後のファイルを削除している間に起き、コマンドがもう動かない場合は、インストーラーを再び実行してください。インストーラーは先に保留中の後片付けを再試行するため、2 回実行が必要なことがあります。
+`aidlc` コマンド自体（bin の `aidlc.cmd` と `aidlc.exe`、シム、アクティブな版のポインター、アクティブな `aidlc.exe`）は、ほかのすべてのファイルと User PATH のエントリの後、最後に削除されます。そのため、後片付けが失敗しても再試行するためのコマンドが残ります。PATH のエントリがすでにないかもしれないため、`aidlc doctor` が表示する完全なパスでそのコマンドを実行してください（既定では `& "$env:LOCALAPPDATA\aidlc\bin\aidlc.exe" uninstall`。bin 内の `aidlc.exe` と `aidlc.cmd` の両方がインストール時の状態にある場合以外は、記録された `aidlc.cmd` を使います）。失敗がそれらの最後のファイルを削除している間に起き、コマンドがもう動かない場合は、インストーラーを再び実行してください。インストーラーは先に保留中の後片付けを再試行するため、2 回実行が必要なことがあります。
 
 <a id="copy-channel"></a>
 
@@ -953,7 +965,7 @@ cd your-project && bun .claude/tools/aidlc.ts config --from "$RUNTIME_ROOT" --ha
 
 その後、コピーしたプロジェクトは自分でリリースを取得します。config のコマンドがプロジェクトにないファイル（チームメイトの新しいピン、追加するハーネス、または復元したファイル）を必要とする場合、端末で尋ねるか、スクリプトでは `--download` を受け付けて、その正確な `aidlc-copy-runtime-X.Y.Z.tar.gz` をダウンロードし、その `.sha256` と、`gh` がインストールされていればリリースの attestation を検証し、コマンドを完了します。ネットワークアクセスがなければ、エラーの `offline:` の行が、別の場所で取得して `--from` で渡すファイルを示します。
 
-更新（`--from` か `--download` を付けた `config`）がプロジェクト自身のツールより新しいリリースからファイルを取り込む場合、そのリリース自身の config が入力どおりにコマンドを実行し、`Note:` の行が、どのリリースのツールがそれを実行したかを示します。同じか古いリリースは、プロジェクト自身のツールが更新します。
+更新（`--from` か `--download` を付けた `config`）がプロジェクト自身のツールより新しいリリースからファイルを取り込む場合、そのリリース自身の config が入力どおりにコマンドを実行し、`Note:` の行が、どのリリースのツールがそれを実行したかを示します。同じか古いリリースは、プロジェクト自身のツールが更新します。いずれの場合も、コマンドを最初に読むのはプロジェクト自身のツールです。`--harness` にはそのツールのリリースが認識する名前を使います（Kiro については [ルート統合と所有](#ルート統合と所有) を参照）。
 
 このアーカイブは、`dist/` の下に新たに再生成した Bun の投影から組み立てられます。その生成されたフックとツールは、含まれている TypeScript を Bun で呼び出します。ネイティブのインストーラーとライフサイクルのコマンドは、代わりに `dist-release/` から組み立てた `aidlc-runtime-X.Y.Z.tar.gz` を使います。利用者が通常それを直接ダウンロードすることはありません。
 
@@ -1094,13 +1106,13 @@ grep -n "AI-DLC\|aidlc" .gitignore AGENTS.md
 Select-String -Path .gitignore, AGENTS.md -Pattern 'AI-DLC|aidlc'
 ```
 
-`aidlc-copy-runtime-X.Y.Z.tar.gz` からコピーしたプロジェクトは、そのセットアップのコマンドを実行したときにマニフェストを受け取ります（[コピー経路](#copy-channel) を参照）。そのコマンドを一度も実行していなければ、マニフェストはありません。コピーした `runtime/<harness>/` フォルダとバイト単位で同一のファイルを削除し、それから手順 3 と 4 に従ってください。コピーは、プロジェクトがすでに持っていた同名のファイル（あなた自身の `.claude/settings.json` など）も置き換えます。それらは git かバックアップから復元してください。
+`aidlc-copy-runtime-X.Y.Z.tar.gz` からコピーしたプロジェクトは、そのセットアップのコマンドを実行したときにマニフェストを受け取ります（[コピー経路](#コピー経路) を参照）。そのコマンドを一度も実行していなければ、マニフェストはありません。コピーした `runtime/<harness>/` フォルダとバイト単位で同一のファイルを削除し、それから手順 3 と 4 に従ってください。コピーは、プロジェクトがすでに持っていた同名のファイル（あなた自身の `.claude/settings.json` など）も置き換えます。それらは git かバックアップから復元してください。
 
 <a id="uninstall"></a>
 
 ## アンインストール
 
-`aidlc uninstall` はマシンのインストールを取り除きます。一つのプロジェクトから AI-DLC を取り除くには、[プロジェクトから AI-DLC を取り除く](#remove-ai-dlc-from-a-project) を参照してください。
+`aidlc uninstall` はマシンのインストールを取り除きます。一つのプロジェクトから AI-DLC を取り除くには、[プロジェクトから AI-DLC を取り除く](#プロジェクトから-ai-dlc-を取り除く) を参照してください。
 
 ```bash
 aidlc uninstall
@@ -1114,4 +1126,4 @@ aidlc uninstall --purge --yes
 
 Windows では、どちらの形式も、インストールのルートの `windows-path.json` に記録された User PATH のエントリを削除します。インストールの前からあったエントリと、その後の無関係な変更は保たれます。所有の記録のないインストールは User PATH に触れません。後のインストーラーの実行での `-NoModifyPath` は以前の記録を保つため、そのエントリはアンインストールで引き続き削除されます。
 
-端末では、アンインストールは削除するものと保つものを伝えてから進みます。端末がなければ `--yes` が必要です。ファイルシステム、ホーム、共有システム、プロジェクトのルートや、root 所有、パッケージマネージャー所有、所有が混在したコマンドは拒否します。`--allow-root` で行った root のインストールは、`aidlc uninstall --allow-root`（または `AIDLC_ALLOW_ROOT=1`）で削除します。このオプトインは、`sudo` のもとと、`$HOME` が root の所有でない場合は拒否されます。Windows では、後片付けを予定する前に、結び付いたファイルの一覧と期待するチェックサムを記録します。ワーカーはパスとハッシュを再確認し、リパースポイントを拒否し、実行中のコマンドが終了した後にファイルを個別に削除します。`aidlc` コマンドが見つからなくなれば、アンインストールは完了です。中断した継続は、検証済みのファイルの計画がある場合にだけ再開できます。そのような計画のない古いジャーナルは拒否され、調査のために残されます。失敗した後片付けがどう報告され、再試行されるかは [トランザクションと復旧](#transactions-and-recovery) を参照してください。
+端末では、アンインストールは削除するものと保つものを伝えてから進みます。端末がなければ `--yes` が必要です。ファイルシステム、ホーム、共有システム、プロジェクトのルートや、root 所有、パッケージマネージャー所有、所有が混在したコマンドは拒否します。`--allow-root` で行った root のインストールは、`aidlc uninstall --allow-root`（または `AIDLC_ALLOW_ROOT=1`）で削除します。このオプトインは、`sudo` のもとと、`$HOME` が root の所有でない場合は拒否されます。Windows では、後片付けを予定する前に、結び付いたファイルの一覧と期待するチェックサムを記録します。ワーカーはパスとハッシュを再確認し、リパースポイントを拒否し、実行中のコマンドが終了した後にファイルを個別に削除します。`aidlc` コマンドが見つからなくなれば、アンインストールは完了です。中断した継続は、検証済みのファイルの計画がある場合にだけ再開できます。そのような計画のない古いジャーナルは実行されず、`aidlc uninstall` またはインストーラーで削除されます。失敗した後片付けがどう報告され、再試行されるかは [トランザクションと復旧](#トランザクションと復旧) を参照してください。
