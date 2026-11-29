@@ -120,8 +120,8 @@ and the step.
 `core/` に作成した YAML が正本です。パッケージャーを実行し、`dist/<harness>/` の Bun コピーと `dist-release/<harness>/` のネイティブ配布物を `core/` から生成します。どちらも Git の管理対象外のローカル出力です。新しいステージファイルを両方へコピーし、各グラフを再コンパイルします。
 
 ```bash
-bun scripts/package.ts            # 全ハーネスの両配布形式を生成
-bun scripts/package.ts --check    # 2回ビルドし、バイト単位で比較
+bun scripts/package.ts            # materialize both channels for every harness
+bun scripts/package.ts --check    # build twice and byte-compare
 ```
 
 ランタイムが読むのは、コンパイル済みの成果物 `<harness-dir>/tools/data/stage-graph.json`（インストール済みの Claude ツリーなら `.claude/tools/data/stage-graph.json`）であり、パッケージャーが呼び出すグラフコンパイラが YAML から生成します。すでにインストール済みのツリーで反復しているなら、そのツリーのグラフを直接再コンパイルできます。
@@ -137,17 +137,17 @@ aidlc engine graph compile
 新しいノードがコンパイルされて入ったことと、どこで実行されるかを確認します。
 
 ```bash
-# グラフ全体のトポロジー順 — あなたの slug が現れるはず
+# Topological order of the full graph — your slug should appear
 aidlc engine graph topo
 
-# あなたのステージの成果物を誰が生成／消費するか
+# Who produces / consumes your stage's artifacts
 aidlc engine graph producers <artifact>
 aidlc engine graph consumers <artifact>
 
-# あるスコープの経路上のステージ — あなたのステージはこのスコープで実行されるか
+# The stages on a given scope's path — does your stage run for this scope?
 aidlc engine graph scope <scope-name>
 
-# スコープに対する依存の健全性
+# Dependency sanity for a scope
 aidlc engine graph validate-scope <scope-name>
 ```
 
@@ -170,7 +170,7 @@ $ aidlc engine graph producers glossary
 glossary-capture
 ```
 
-これは Requirements Analysis の直後ではなく、Inception の最後に入ります。新しいステージは、そのフェーズで既にあるステージの後の、次の空き番号を取り、既存のステージが番号を振り直されることはありません。前のステージから新しいステージへのエッジは、コンパイル時に拒否されます。User Stories の `requires_stage` に `glossary-capture` を加えると、同じツリーは次のように出力します（長いダッシュは `-` で示しています）。
+これは Requirements Analysis の直後ではなく、Inception の最後に入ります。新しいステージは、そのフェーズで既にあるステージの後の、次の空き番号を取り、既存のステージが番号を振り直されることはありません。Unit ごとに 1 回実行する新しいステージ（`for_each: unit-of-work`）は、番号にかかわらず、同じフェーズの他の Unit 単位のステージと一緒に実行されます（[ステージ定義](../reference/15-stage-definition.md#for_each)）。前のステージから新しいステージへのエッジは、コンパイル時に拒否されます。User Stories の `requires_stage` に `glossary-capture` を加えると、同じツリーは次のように出力します（長いダッシュは `-` で示しています）。
 
 ```text
 $ aidlc engine graph compile
@@ -198,10 +198,10 @@ aidlc engine orchestrate next --stage <your-slug> --single
 出荷される実行可能なステージには、`skills/aidlc-<slug>/SKILL.md` に薄いランナースキルも付き、`/aidlc-<slug>`（たとえば `/aidlc-domain-design`）として入力できます。これらは **`--single` フラグに対する任意の簡略コマンド**であり、`next --stage <slug> --single` を駆動する約 6 行のシェルです。手書きではありません。ジェネレーターが、コンパイル済みで実行可能なステージ slug ごとに 1 つ出力するため、ランナーの集合が手作業でステージの集合から乖離することはありえません。（3 つのブートストラップ初期化ステージには、ステージごとのランナーが付きません — 単独 `--single` の意味を持たないためです。初期化フェーズ全体は、代わりに `/aidlc-init` コマンドです。`--scope` と説明を付けるとエンジンの intent-create の動きをパッケージし、`--scope` だけを付けると、まず何のための作業かを尋ね、説明だけを渡すとエンジンに新しい作業を求め、先に計画の提案を示します。）ステージを追加（または削除）したら、ランナーを再生成してください。
 
 ```bash
-# コンパイル済みのステージ一覧から、すべてのランナーディレクトリを再生成
+# Regenerate every runner dir from the compiled stage list
 aidlc engine gen runners
 
-# CI の乖離ガード: ランナー集合 != コンパイル済みステージ集合なら 1 で終了
+# CI drift guard: exits 1 if the runner set != the compiled stage set
 aidlc engine gen runners --check
 ```
 
