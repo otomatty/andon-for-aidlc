@@ -385,6 +385,27 @@ describe("effectiveness evidence aggregation", () => {
     );
     expect(row.reviews).toMatchObject({ completed: 0, unmatched: 2 });
   });
+  it("pairs a Unit review across a kept jump and a rejection that leaves its stage skipped", () => {
+    const order = ["units-generation", "functional-design", "code-generation"];
+    const review = { ...reviewFields, Unit: "a" };
+    const row = deriveEffectiveness(
+      events(
+        block("REVIEW_REQUESTED", 0, review),
+        block("STAGE_JUMPED", 1, { Target: "units-generation", "Unit Work": "kept" }),
+        block("GATE_REJECTED", 2, {
+          Stage: "code-generation",
+          Unit: "a",
+          "Gate Scope": "unit-end",
+          "Gate Stages": "functional-design,code-generation",
+          "Skipped Stages": "code-generation",
+        }),
+        block("REVIEW_COMPLETED", 3, { ...review, Verdict: "READY" }),
+      ),
+      BASE + 10_000,
+      order,
+    );
+    expect(row.reviews).toMatchObject({ completed: 1, firstPassReady: 1, unmatched: 0 });
+  });
   it("keeps a first-pass review first across a jump that does not reach its stage", () => {
     const order = ["code-generation", "build-and-test"];
     const row = deriveEffectiveness(

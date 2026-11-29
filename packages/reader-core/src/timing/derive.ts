@@ -49,10 +49,14 @@ export function deriveStageTimings(
           .filter(
             (event) =>
               event.event === "WORKFLOW_STARTED" ||
-              // v2.11.0 stageJumpReaches: a jump starts a new epoch only for
-              // its Target and the stages after it.
+              // A jump starts a new epoch only for the stages it reaches.
               (event.event === "STAGE_JUMPED" &&
-                stageJumpReaches(event.fields?.Target, boundary.stage, stageOrder)),
+                stageJumpReaches(
+                  event.fields?.Target,
+                  boundary.stage,
+                  stageOrder,
+                  event.fields?.["Unit Work"],
+                )),
           ).length;
         const key = `${epoch}:${boundary.stage}`;
         const ordinal = (ordinals.get(key) ?? 0) + 1;

@@ -1,6 +1,7 @@
 import type { AuditEvent } from "@andon/shared-types";
 import { timeOf } from "../audit/events.ts";
-import { stageJumpReaches } from "../audit/stage-jump.ts";
+import { gateStagesReopened } from "../audit/gate-stages.ts";
+import { firstKeptUnitJumpAt, stageJumpReaches } from "../audit/stage-jump.ts";
 
 /**
  * The engine's attempt identity, re-derived at read time (issue #166). The
@@ -62,16 +63,6 @@ interface PolicyFloors {
   unitFloored: Set<AuditEvent>;
   /** Starts a later recorded change dates, so no rule is guessed for them. */
   dated: Set<AuditEvent>;
-}
-
-/** `Gate Stages` when present, otherwise the event's own stage. */
-function gateStages(event: AuditEvent): string[] {
-  const explicit = (event.fields?.["Gate Stages"] ?? "")
-    .split(",")
-    .map((stage) => stage.trim())
-    .filter(Boolean);
-  if (explicit.length > 0) return explicit;
-  return event.stage ? [event.stage] : [];
 }
 
 /** A main-workflow start of this stage; isolated single-stage runs never count. */
@@ -160,7 +151,12 @@ function policyFloors(rows: readonly AuditEvent[], order: readonly string[] | nu
       !boundaries.some(
         (boundary) =>
           (boundary.event === "WORKFLOW_STARTED" ||
-            stageJumpReaches(boundary.fields?.Target, slug, order)) &&
+            stageJumpReaches(
+              boundary.fields?.Target,
+              slug,
+              order,
+              boundary.fields?.["Unit Work"],
+            )) &&
           definitelyBefore(row, boundary) &&
           definitelyBefore(boundary, start),
       );
@@ -223,6 +219,10 @@ function floorOf(
   const ordinals = new Map<string, number>();
   let floor = "unstarted#0";
   let starts = 0;
+  const keptAt =
+    rule.unit !== undefined || rule.unitReceipts
+      ? firstKeptUnitJumpAt(rows, stage, order)
+      : Infinity;
   /** The counted boundaries sharing the latest timestamp. */
   let tied: AuditEvent[] = [];
   for (const row of rows) {
@@ -230,12 +230,14 @@ function floorOf(
     let counts: boolean;
     if (row.event === "WORKFLOW_STARTED") counts = true;
     else if (row.event === "STAGE_JUMPED")
-      counts = stageJumpReaches(row.fields?.Target, stage, order);
+      counts = stageJumpReaches(row.fields?.Target, stage, order, row.fields?.["Unit Work"]);
     else if (row.event === "GATE_REJECTED") {
       const unit = row.fields?.Unit;
-      counts = gateStages(row).includes(stage) && (unit === undefined || unit === rule.unit);
+      counts =
+        gateStagesReopened(row.fields, row.stage).includes(stage) &&
+        (unit === undefined || unit === rule.unit);
     } else {
-      if (!startsStage(row, stage)) continue;
+      if (!startsStage(row, stage) || timeOf(row) >= keptAt) continue;
       counts = rule.unitMajor
         ? policy.stageFloored.has(row)
         : !(rule.unitReceipts && policy.unitFloored.has(row));
@@ -369,7 +371,7 @@ export function runFloorCheck(
           (row) =>
             row.event === "GATE_REJECTED" &&
             row.fields?.Unit === unit &&
-            gateStages(row).includes(name),
+            gateStagesReopened(row.fields, row.stage).includes(name),
         );
         reopens.set(id, found);
       }

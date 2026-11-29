@@ -4,6 +4,7 @@ import type {
   EffectivenessSensors,
   IntentEffectiveness,
 } from "@andon/shared-types";
+import { gateStagesFromFields, gateStagesReopened } from "../audit/gate-stages.ts";
 import { deriveLegacyApprovalIntervals } from "../audit/intervals.ts";
 import { stageJumpReaches } from "../audit/stage-jump.ts";
 import { hasAmbiguousLifecycleOrder, type MeasurementEvent } from "./events.ts";
@@ -98,9 +99,11 @@ export function deriveEffectiveness(
   const epochs = new Map<string, number>();
   const unitEpochs = new Map<string, number>();
   let globalEpoch = 0;
-  const jumpTargets: (string | undefined)[] = [];
+  const jumps: MeasurementEvent[] = [];
   const jumpEpoch = (stage: string): number =>
-    jumpTargets.filter((target) => stageJumpReaches(target, stage, stageOrder)).length;
+    jumps.filter((jump) =>
+      stageJumpReaches(jump.fields.Target, stage, stageOrder, jump.fields["Unit Work"]),
+    ).length;
   const firstReviews = new Set<string>();
   const sensor: EffectivenessSensors = {
     scope: "intent-record",
@@ -123,11 +126,16 @@ export function deriveEffectiveness(
       globalEpoch++;
     }
     if (e.event === "STAGE_JUMPED") {
-      // v2.11.0 stageJumpReaches: only the Target and later stages restart.
-      const target = e.fields.Target;
-      jumpTargets.push(target);
+      jumps.push(e);
       for (const [key, request] of reviewRequests) {
-        if (stageJumpReaches(target, stageOf(request) ?? "", stageOrder)) {
+        if (
+          stageJumpReaches(
+            e.fields.Target,
+            stageOf(request) ?? "",
+            stageOrder,
+            e.fields["Unit Work"],
+          )
+        ) {
           review.unmatched++;
           reviewRequests.delete(key);
         }
@@ -142,14 +150,10 @@ export function deriveEffectiveness(
       }
     }
     if (["STAGE_STARTED", "GATE_REJECTED"].includes(e.event)) {
-      const resetStages = e.fields["Gate Stages"]
-        ? e.fields["Gate Stages"]
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : stage
-          ? [stage]
-          : [];
+      const resetStages =
+        e.event === "GATE_REJECTED"
+          ? gateStagesReopened(e.fields, stage)
+          : gateStagesFromFields(e.fields, stage);
       for (const resetStage of resetStages) {
         const attemptKey = stageUnitKey(resetStage, e.fields.Unit ?? "");
         epochs.set(attemptKey, (epochs.get(attemptKey) ?? 0) + 1);

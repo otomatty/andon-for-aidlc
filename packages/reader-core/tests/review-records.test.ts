@@ -376,6 +376,42 @@ describe.each([".aidlc-reviews", ".aidlc-engine/reviews"] as const)(
         expect(await read()).toBe("READY");
       });
 
+      it.each([true, false])(
+        "keeps both team Unit verdicts only when the jump keeps Unit work (%s)",
+        async (kept) => {
+          await writeFile(
+            path.join(record, "aidlc-state.md"),
+            stateWithStages(
+              order,
+              "- **Change Control**: relaxed (set by you)\n- **Unit Ownership**: team",
+            ),
+          );
+          const fixtures = [reviewFixture(), reviewFixture({ unit: "unit-beta", id: "b" })];
+          for (const fixture of fixtures) await save(fixture);
+          const history = fixtures.map((fixture) => fixture.request + fixture.completion).join("");
+          await audit(history);
+          const readCells = async () => {
+            const { cells } = await readReviewVerdicts(record);
+            return ["unit-alpha", "unit-beta"].map(
+              (name) => cells.get(reviewCellKey(name, "functional-design")) ?? null,
+            );
+          };
+          expect(await readCells()).toEqual(["READY", "READY"]);
+          await audit(
+            history +
+              reviewAudit(
+                "STAGE_JUMPED",
+                {
+                  Target: "units-generation",
+                  ...(kept ? { "Unit Work": "kept" } : {}),
+                },
+                3,
+              ),
+          );
+          expect(await readCells()).toEqual(kept ? ["READY", "READY"] : [null, null]);
+        },
+      );
+
       it("reaches every stage when the state gives no graph order", async () => {
         await configureIteration("stage-major");
         const fixture = reviewFixture();
@@ -398,6 +434,33 @@ describe.each([".aidlc-reviews", ".aidlc-engine/reviews"] as const)(
           reviewAudit("GATE_REJECTED", { Stage: "functional-design", Unit: "unit-beta" }, 3),
       );
       expect(await read()).toBe("READY");
+    });
+
+    it("reopens reviews only for the unskipped stages of a team's Unit-end gate", async () => {
+      const design = reviewFixture();
+      const code = reviewFixture({ stage: "code-generation", id: "b" });
+      await save(design);
+      await save(code);
+      await audit(
+        design.request +
+          design.completion +
+          code.request +
+          code.completion +
+          reviewAudit(
+            "GATE_REJECTED",
+            {
+              Stage: "code-generation",
+              Unit: "unit-alpha",
+              "Gate Scope": "unit-end",
+              "Gate Stages": "functional-design,code-generation",
+              "Skipped Stages": "code-generation",
+            },
+            3,
+          ),
+      );
+      const { cells } = await readReviewVerdicts(record);
+      expect(cells.get(reviewCellKey("unit-alpha", "functional-design")) ?? null).toBeNull();
+      expect(cells.get(reviewCellKey("unit-alpha", "code-generation"))).toBe("READY");
     });
 
     it.each(["completed", "pending"])(

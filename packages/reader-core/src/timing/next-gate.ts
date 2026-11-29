@@ -7,7 +7,9 @@ import {
   type StageView,
 } from "@andon/shared-types";
 import { compareByTime } from "../audit/events.ts";
-import { stageJumpReaches } from "../audit/stage-jump.ts";
+import { PER_UNIT_STAGES, stageJumpReaches } from "../audit/stage-jump.ts";
+
+export { PER_UNIT_STAGES };
 
 /**
  * L3 — where the next human approval gate falls, and how much estimated work
@@ -36,15 +38,6 @@ import { stageJumpReaches } from "../audit/stage-jump.ts";
  * reported as `unit`, whose stage-level sum covers every Unit still to come.
  * Plan Approval inside Code Generation is flagged, never used as a delimiter.
  */
-
-/** Construction stages the compiled stage graph runs `for_each: unit-of-work`. */
-export const PER_UNIT_STAGES: ReadonlySet<string> = new Set([
-  "functional-design",
-  "nfr-requirements",
-  "nfr-design",
-  "infrastructure-design",
-  "code-generation",
-]);
 
 /**
  * The per-Unit stage that writes workspace source (`workspace_requires`), which
@@ -299,7 +292,11 @@ export function skeletonCheckpointCleared(
     } else if (event.event === "STAGE_JUMPED") {
       // aidlc-construction-checkpoints.ts (v2.11.0): a jump counts only when it
       // reaches one of the Unit's stages (`stageJumpReaches`).
-      if (unitStages.some((stage) => stageJumpReaches(event.fields?.Target, stage, order)))
+      if (
+        unitStages.some((stage) =>
+          stageJumpReaches(event.fields?.Target, stage, order, event.fields?.["Unit Work"]),
+        )
+      )
         cleared = false;
     } else if (event.event === "GATE_APPROVED") {
       if (checkpoint === SKELETON_CHECKPOINT || checkpoint === UNIT_CHECKPOINT) cleared = true;

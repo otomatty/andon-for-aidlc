@@ -264,6 +264,51 @@ describe("runFloorCheck", () => {
     expect(check(rows)).toBe(true);
   });
 
+  it.each([true, false])(
+    "keeps the Unit receipt's pre-jump floor across re-entry only with Unit Work kept (%s)",
+    (kept) => {
+      const stage = "functional-design";
+      const order = ["units-generation", stage];
+      const before: Row[] = [
+        ["STAGE_STARTED", 0, stage],
+        [
+          "STAGE_JUMPED",
+          1,
+          null,
+          { Target: "units-generation", ...(kept ? { "Unit Work": "kept" } : {}) },
+        ],
+        ["STAGE_STARTED", 1, stage],
+      ];
+      expect(
+        check(
+          [...before, ["UNIT_COMPLETED", 2, stage, unit(floor("STAGE_STARTED", 0))]],
+          stage,
+          order,
+        ),
+      ).toBe(kept);
+      expect(
+        check(
+          [
+            ...before,
+            ["STAGE_AWAITING_APPROVAL", 2, stage, { "Run floor": floor("STAGE_STARTED", 1, 2) }],
+          ],
+          stage,
+          order,
+        ),
+      ).toBe(true);
+      expect(
+        check(
+          [
+            ...before,
+            ["STAGE_AWAITING_APPROVAL", 2, stage, { "Run floor": floor("STAGE_STARTED", 0) }],
+          ],
+          stage,
+          order,
+        ),
+      ).toBe(false);
+    },
+  );
+
   it("counts only boundaries recorded before the event", () => {
     const own = { "Gate Stages": "alpha", "Run floor": floor("STAGE_STARTED", 0) };
     expect(check([["STAGE_STARTED", 0], ["GATE_REJECTED", 1, "alpha", own]])).toBe(true);
@@ -279,6 +324,33 @@ describe("runFloorCheck", () => {
     expect(check(rows("beta, alpha"))).toBe(true);
     expect(check(rows("beta"))).toBe(false);
   });
+
+  it.each([true, false])(
+    "leaves a skipped stage's Unit floor at its previous boundary (%s)",
+    (skipped) => {
+      const before: Row[] = [
+        ["STAGE_STARTED", 0, "functional-design"],
+        ["STAGE_STARTED", 1, "code-generation"],
+        [
+          "GATE_REJECTED",
+          2,
+          "code-generation",
+          {
+            Unit: "u",
+            "Gate Scope": "unit-end",
+            "Gate Stages": "functional-design,code-generation",
+            ...(skipped ? { "Skipped Stages": "code-generation" } : {}),
+          },
+        ],
+      ];
+      const matches = (event: string, stage: string, runFloor: string) =>
+        check([...before, [event, 3, stage, unit(runFloor)]], stage);
+      expect(matches("UNIT_COMPLETED", "functional-design", floor("GATE_REJECTED", 2))).toBe(true);
+      expect(matches("UNIT_COMPLETED", "functional-design", floor("STAGE_STARTED", 0))).toBe(false);
+      expect(matches("UNIT_SKIPPED", "code-generation", floor("STAGE_STARTED", 1))).toBe(skipped);
+      expect(matches("UNIT_SKIPPED", "code-generation", floor("GATE_REJECTED", 2))).toBe(!skipped);
+    },
+  );
 
   it("checks a stageless event against its run's stage; a stageless rejection moves nothing", () => {
     const rows: Row[] = [
