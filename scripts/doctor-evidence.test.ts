@@ -111,6 +111,30 @@ describe("Doctor release evidence", () => {
     );
     expect(checkDoctorEvidence(root, target)).toEqual([]);
   });
+  it("validates optional dependency review metadata", () => {
+    const previous = "2.11.3";
+    expect(
+      broken((r) => {
+        targetRelease(r).release.dependencyReview = {
+          comparedWithVersion: previous,
+          changedFileCount: 101,
+        };
+      }),
+    ).toEqual([]);
+    for (const [comparedWithVersion, changedFileCount] of [
+      ["2.8.2", 1],
+      [target.version, 1],
+      ["0.0.0", 1],
+      [previous, -1],
+      [previous, 1.5],
+    ] as const) {
+      expect(
+        broken((r) => {
+          targetRelease(r).release.dependencyReview = { comparedWithVersion, changedFileCount };
+        }).join("\n"),
+      ).toContain("invalid Doctor dependency review metadata");
+    }
+  });
   it.each(release?.captures ?? [])(
     "parses the real $platform/$channel/$harness/$scenario report via the supported version entry",
     (capture) => {

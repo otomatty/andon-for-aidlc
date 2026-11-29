@@ -119,11 +119,11 @@ docs と両シェルの同期後、map の説明本文を確認してから `bun
 
 `bun scripts/check-workflows-drift.ts --upstream <checkout>` は調査用のレポートとして残しています。こちらの終了コード 0 や `blocking=0` は出荷の許可ではありません。ステージの入出力、エージェント、リンク、成果物説明の再生成チェックも引き続き必要です。
 
-Doctor の対応版は [doctor-compatibility.json](../../packages/vscode-extension/data/doctor-compatibility.json) から導出します。導入対象には 3 OS 各 9 ケースの実採取が必要です。通常・警告・異常をコピー版とネイティブ版で確認し、コピー版では Bun の PATH 案内、JSON に出ない追加警告、Kiro の provider 診断も確認します。旧 2.8.x の組み立てた例は legacy として区別し、新版の証跡には流用しません。
+Doctor の対応版は [doctor-compatibility.json](../../packages/vscode-extension/data/doctor-compatibility.json) から導出します。導入対象には 3 OS 各 9 ケースの実採取が必要です。通常・警告・異常をコピー版とネイティブ版で確認し、コピー版では Bun の PATH 案内、JSON に出ない追加警告、Kiro の provider 診断も確認します。出荷検査は、採取物のハッシュと全診断行の解析・日本語訳も検証し、未訳が残れば失敗します。旧 2.8.x の組み立てた例は legacy として区別し、新版の証跡には流用しません。
 
-[doctor-contract.yml](../../.github/workflows/doctor-contract.yml) は公式タグから再採取します。上流の診断データと追加警告から期待値を作り、Andon の解析結果・件数・終了コード・訳と照合します。期待値を Andon の parser から生成しません。未知の行、未翻訳の診断、関連ソースの変更は失敗としてレポートします。`core/tools` の全 TypeScript / JSON を比較するため、採取ケースが通らない分岐の変更も要確認になります。版定数の値だけは別の版検査で確認します。
+[doctor-contract.yml](../../.github/workflows/doctor-contract.yml) は公式タグから再採取します。上流の診断データと追加警告から期待値を作り、Andon の解析結果・件数・終了コード・訳と照合します。期待値を Andon の parser から生成しません。候補検査は、出所やハッシュの不一致、必須ケースの欠落、解析できない行、期待値との不一致を Blocking として表示します。依存ファイルの指紋の変化と未訳の診断・対処文は Review に表示し、どちらかに項目があれば doctor-contract は失敗します。`core/tools` の全 TypeScript / JSON を比較するため、採取ケースが通らない分岐の変更も要確認になります。版定数の値だけは別の版検査で確認します。
 
-採取物（artifact）を手元に取得できない環境では、作業ブランチで [doctor-record.yml](../../.github/workflows/doctor-record.yml) を手動実行します。doctor-contract で採取したあと、`record` ジョブが `record-doctor-candidate.ts --all-platforms` で検査・登録し、そのブランチにコミットします。3 OS すべての採取物がそろわない場合は登録しません。main では動かず、書き込み権限はこのジョブだけが持ちます。上流の実行ファイルは動かしません。
+採取物（artifact）を手元に取得できない環境では、作業ブランチで [doctor-record.yml](../../.github/workflows/doctor-record.yml) を手動実行します。doctor-contract で採取したあと、`record` ジョブが `record-doctor-candidate.ts --all-platforms` で検査・登録し、そのブランチにコミットします。3 OS すべての採取物がそろわない場合は登録しません。依存ファイルの差分と採取結果を確認済みなら、手動実行の入力 `accept_dependency_review` を有効にしてください。既定値は false です。main では動かず、書き込み権限はこのジョブだけが持ちます。上流の実行ファイルは動かしません。
 
 `record` を doctor-contract.yml の中に置かないでください。呼び出し先のワークフローに、呼び出し元より強い権限を求めるジョブがあると、そのジョブが実行されない場合でも呼び出し元全体が起動時に失敗します。2026-10-10〜14 の定期同期はこれで止まっていました。`bun run lint:workflows` がこの形を検出します。
 
@@ -142,7 +142,9 @@ bun run check:workflows-compatibility
 
 採取先は空の新しいディレクトリを指定します。前回の採取物と再実行の一部が混ざるのを防ぐため、既存の `candidate.json` がある場所は拒否します。`--copy-only` は採取器の調査用です。出荷検査を満たすにはネイティブ版を含む全ケースが必要です。
 
-`prepare-workflows-update.ts <公式checkout> <OS別採取物の親ディレクトリ>` が同期と版表記の更新を行い、同期候補をまとめます。親ディレクトリの各子フォルダーに、各 OS の `candidate.json` と採取物を置いてください。ソースに未確認の変更がある場合は、自動登録を止めます。診断コードと表示変更をレビューし、parser・日本語訳・回帰テストを更新してから採取をやり直し、版別の検証記録を更新します。通すために未知行を消したり、期待値を parser の結果で上書きしたりしないでください。
+`prepare-workflows-update.ts <公式checkout> <OS別採取物の親ディレクトリ>` が同期と版表記の更新を行い、同期候補をまとめます。親ディレクトリの各子フォルダーに、各 OS の `candidate.json` と採取物を置いてください。自動の同期は既に確認済みの依存契約と指紋が一致するときに採取物を登録します。依存契約の記録には人の確認が必要です。指紋の変化や未訳の原文は `logs/doctor-review.md` に記録され、定期同期では Draft PR にも載ります。Blocking があると候補準備は終了コード 1 を返し、同期済みのシェル・文書・版表記と問題の一覧を残します。
+
+人が依存ファイルの差分と 3 OS の採取結果を確認したうえで、レポートに載った `bun scripts/record-doctor-candidate.ts --all-platforms --accept-dependency-review <比較元の版> <OS別の採取ディレクトリ...>` を実行します。直前の確認済みの版、変更ファイル数、新しい契約と採取物が記録されます。手元で登録した後は `bunx oxfmt packages/vscode-extension/data/doctor-compatibility.json` で整形してください。解析に問題があれば parser と回帰テストを更新して候補を再検査します。未訳は登録後も確認事項として残るので、日本語訳を追加し、`bun run check:workflows-compatibility` と公式配布物からの再採取で検証します。通すために未知行を消したり、期待値を parser の結果で上書きしたりしないでください。
 
 main の required checks は `workflows-compatibility`、3 OS の `doctor-contract`、3 OS の `check`、`release-labels` です。
 

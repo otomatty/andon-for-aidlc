@@ -6,6 +6,7 @@ AI は版上げの調査・実装前にこのファイルを読み、確認し�
 
 - 比較元は `docs/official-docs.manifest.json` の `upstreamSha`、比較先は対象の公式リリースのタグ・SHA。作業中 checkout の HEAD や版番号だけで判断しない。
 - 上流の配布物を生成して `bun scripts/check-workflows-drift.ts --upstream <対象checkout>` を実行する。State Version・ステージ・エージェント・導入版・Doctorの検査結果を確認する。レビュー保存形式、監査フィールド、変更監視は実コードでも比較する。`blocking=0` だけでは互換性を保証しない。
+- Doctor の候補では `logs/doctor-review.md` の Blocking を解消し、依存ファイルの差分と 3 OS × 9 ケースの採取結果を確認する。自動同期で契約を書くのは避け、確認後に `record-doctor-candidate.ts --all-platforms --accept-dependency-review` で契約と証跡を登録する。未訳の原文を確認して日本語訳を追加し、`bun run check:workflows-compatibility` と doctor-contract を通す。
 - レビュー判定は、strictの成果物・ソース変更、Bolt再開、複数Stageの却下、別shardの同時刻イベント、unit-majorの補完イベントを回帰確認する。効果測定でも要求・完了のソース指紋を照合し、Doctorの診断コード全種に訳があるか確認する。監視解除前後の通知を区別し、Windowsの一時パスを比較するテストは実装と同じrealpathを使う。
 - ソース・設定変更の実ファイル監視から画面通知・キャッシュ更新までを検証する。再計算中の接続と、古い非同期結果による判定の復活も確認する。
 - Unit DAGの解析は上流の受理形式と照合する。引用符付きのname・kind・depends_on、配列／ブロック形式、古いruntime cacheがある場合を回帰確認する。

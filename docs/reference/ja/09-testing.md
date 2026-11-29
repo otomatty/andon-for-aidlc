@@ -435,7 +435,7 @@ macOS のスモーク、integration、隔離された E2E、ネイティブ端�
 `main` は本番ではありません。PR CI とマージキューは上記の高速なゲートのままで、必須のホスト型のライブ層は `full-suite.yml` で実行されます。`preview-release.yml` は毎晩、preview のソース SHA について、それを別の実行としてディスパッチします。その失敗は、preview のワークフローを失敗させることなく、その実行と preview のノートで見えるままです。契約検査に合格すると、preview のネイティブのスモーク、ビルド、成果物の検証が Full Suite と並行して実行されます。公開は、検証済みの成果物と完了したテストレポートの両方を待つため、preview のリリースノートには Full Suite やアップグレードの警告が残ります。
 ソースが変わっていない場合も、ビルドと公開は飛ばしつつ、契約検査と Full Suite は実行されます。
 
-stable の昇格は、公開済みの preview のソースを選び、バージョンのメタデータと固定された公開の制御だけを加えます。CI や Full Suite は繰り返しません。preview の以前の結果は、失敗も含めて見えるままで、昇格を選ぶのはメンテナーの判断です。新しくビルドされた stable のバイナリは、公開の前に引き続きパッケージ、インストーラー、ライフサイクル、更新の検査に合格します。[昇格の手順](https://github.com/awslabs/aidlc-workflows/blob/v2.11.5/DEVELOPERS.md#4-promote-a-preview-to-production) を参照してください。
+stable の昇格は、公開済みの preview のソースを選び、バージョンのメタデータと固定された公開の制御だけを加えます。CI や Full Suite は繰り返しません。preview の以前の結果は、失敗も含めて見えるままで、昇格を選ぶのはメンテナーの判断です。新しくビルドされた stable のバイナリは、公開の前に引き続きパッケージ、インストーラー、ライフサイクル、更新の検査に合格します。[昇格の手順](https://github.com/awslabs/aidlc-workflows/blob/30d674ed196c7051222130ce344bf513c82eff2b/DEVELOPERS.md#4-promote-a-preview-to-production) を参照してください。
 
 同じワークフローの ref と同じ検証の選択による新しいディスパッチは古い実行を取り消すため、プッシュ後にライブ検証を再ディスパッチすると、以前の head の実行が置き換えられます。
 リリース目的のディスパッチは `ref` 入力もキーにし、preview が呼び出した Full Suite の実行がこの方法で取り消されることはありません。
@@ -1012,7 +1012,7 @@ AIDLC_KIRO_TUI_LIVE=1 AIDLC_TUI_LIVE=1 bun tests/run-tests.ts --e2e --production
 ```
 
 `--require-coverage` は、どちらかのツリーのジャーニーがスキップされたときに実行を失敗させます。一方のツリーにはその SHA についての結果がすでにあり、もう一方が欠けているか失敗している場合は、コマンドの前に `AIDLC_KIRO_RELEASE_TREE=kiro` または `AIDLC_KIRO_RELEASE_TREE=kiro-ide` を置きます。そのツリーのジャーニーだけが実行され、`--require-coverage` はそのツリーだけを覆います。Linux では Kiro にスクラッチのホームを与えつつマシンのサインインを保つため、`~/.kiro` には触れません。各ジャーニーは約 5 分かかり、クレジットは Kiro CLI が使うモデルに従います（Kiro CLI 2.32.0 の `claude-opus-5.5` でそれぞれ約 33）。ツリーごとに 1 行を出力します。例えば `Kiro CLI 2.32.0 (kiro-ide) release journey on <commit>: PASS (5.1 min of
-turns, 33.23 credits, 3 permission prompts)` です。`<commit>` は、チェックアウトにそのコミットに入っていない変更があった場合（実行はその時点のチェックアウトをパッケージします）、`<commit> plus uncommitted changes` と読み、git が答えられなかった場合は `<commit> (git status failed)` と読みます。ソースのコミットのきれいなチェックアウトから実行してください。両方の行は完全なソース SHA を含めて、昇格の前に選んだ preview の GitHub のリリースノートに記録されます。そのソースについての既存の結果は再利用され、昇格のワークフローが新しいメタデータのコミット上でジャーニーを再実行することはありません。ワークフローの中にこれらの手動の結果を読むものはありません。メンテナーが [preview を本番に昇格する](https://github.com/awslabs/aidlc-workflows/blob/v2.11.5/DEVELOPERS.md#4-promote-a-preview-to-production) の手順 2 でそれらを確認します。修正は、昇格のために選ばれる前に別の preview で出荷されます。
+turns, 33.23 credits, 3 permission prompts)` です。`<commit>` は、チェックアウトにそのコミットに入っていない変更があった場合（実行はその時点のチェックアウトをパッケージします）、`<commit> plus uncommitted changes` と読み、git が答えられなかった場合は `<commit> (git status failed)` と読みます。ソースのコミットのきれいなチェックアウトから実行してください。両方の行は完全なソース SHA を含めて、昇格の前に選んだ preview の GitHub のリリースノートに記録されます。そのソースについての既存の結果は再利用され、昇格のワークフローが新しいメタデータのコミット上でジャーニーを再実行することはありません。ワークフローの中にこれらの手動の結果を読むものはありません。メンテナーが [preview を本番に昇格する](https://github.com/awslabs/aidlc-workflows/blob/30d674ed196c7051222130ce344bf513c82eff2b/DEVELOPERS.md#4-promote-a-preview-to-production) の手順 2 でそれらを確認します。修正は、昇格のために選ばれる前に別の preview で出荷されます。
 
 ライブのジョブは既存の `ai-pr-review` 環境とロールを使います。Full Suite を実行する前に、次の前提条件を確認してください。
 

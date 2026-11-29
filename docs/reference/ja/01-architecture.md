@@ -109,7 +109,7 @@ graph LR
 - *「推奨ブランチ戦略はトランクベース開発である」* -- すべてのプロジェクトで同じ内容（フレームワークの見解）であり、継続的に読み込まれます（デリバリープランニングで読まれます）。置き場所は `aidlc/spaces/<active-space>/memory/org.md` です。
 - *「一般的な 5 つのブランチ戦略とそのトレードオフ」* -- すべてのプロジェクトで同じ内容（フレームワークリファレンス）であり、継続的に読み込まれます（分岐戦略を発見するときにパイプラインデプロイ担当エージェントが読みます）。置き場所は `.claude/knowledge/aidlc-pipeline-deploy-agent/branching-strategies.md` です。
 - *「この実行の要求分析」* -- プロジェクト固有で、ワークフロー単位です（各実行が新しい分析を生みます）。置き場所は `<record>/inception/requirements-analysis/` です。
-- *「コンストラクション途中にpayments Unitをホストするワークツリーの状態」* -- プロジェクト固有で、ワークフロー単位です（スウォームモードのボルトごとに再生成されます）。置き場所はそのワークツリー側の記録ディレクトリのコピー、`.aidlc/worktrees/bolt-7c31e9a0_payments/<record>/aidlc-state.md` です。[Bolt の識別子](https://github.com/awslabs/aidlc-workflows/blob/v2.11.5/core/knowledge/aidlc-shared/worktree-info-schema.md#bolt-identity) は、Unit の claim と同じインテント UUID の接尾辞を使います。
+- *「コンストラクション途中にpayments Unitをホストするワークツリーの状態」* -- プロジェクト固有で、ワークフロー単位です（スウォームモードのボルトごとに再生成されます）。置き場所はそのワークツリー側の記録ディレクトリのコピー、`.aidlc/worktrees/bolt-7c31e9a0_payments/<record>/aidlc-state.md` です。[Bolt の識別子](https://github.com/awslabs/aidlc-workflows/blob/30d674ed196c7051222130ce344bf513c82eff2b/core/knowledge/aidlc-shared/worktree-info-schema.md#bolt-identity) は、Unit の claim と同じインテント UUID の接尾辞を使います。
 
 ### ハーネス設定（上段）の下位分類
 

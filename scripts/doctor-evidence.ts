@@ -52,9 +52,25 @@ export type DoctorRelease = {
   fixtures?: string[];
   upstreamSha?: string;
   sourceDigests?: Record<string, string>;
+  dependencyReview?: { comparedWithVersion: string; changedFileCount: number };
   captures?: DoctorCapture[];
 };
 export type DoctorRegistry = { schemaVersion: number; releases: Record<string, DoctorRelease> };
+export type DoctorCandidateFindings = { blocking: string[]; review: string[] };
+
+// Doctor captures only stable releases. Numeric comparison also orders 2.9 before 2.10.
+export function compareDoctorVersions(a: string, b: string): number {
+  return a.localeCompare(b, "en", { numeric: true });
+}
+
+export function changedDoctorDependencies(
+  prior: Record<string, string> = {},
+  current: Record<string, string> = {},
+): string[] {
+  return [...new Set([...Object.keys(prior), ...Object.keys(current)])]
+    .filter((file) => prior[file] !== current[file])
+    .sort();
+}
 
 export function checkCapturedVersion(
   capture: Pick<DoctorCapture, "version" | "harness">,
@@ -67,12 +83,13 @@ export function checkCapturedVersion(
   }
 }
 
-export function compareDoctorContract(
+export function inspectDoctorContract(
   result: DoctorCommandResult,
   expected: ExpectedDoctor,
-): string[] {
+): DoctorCandidateFindings {
   const report = parseDoctorFormat(result, "candidate", "human-v1", "capture");
-  const errors: string[] = [];
+  const blocking: string[] = [];
+  const review: string[] = [];
   const actual = report.checks.map(({ section, status, originalLabel, originalFix }) => ({
     section,
     status,
@@ -80,23 +97,31 @@ export function compareDoctorContract(
     ...(originalFix === undefined ? {} : { originalFix }),
   }));
   if (JSON.stringify(actual) !== JSON.stringify(expected.checks))
-    errors.push("diagnostic rows/sections/remedies differ from upstream data");
+    blocking.push("diagnostic rows/sections/remedies differ from upstream data");
   if (JSON.stringify(report.counts) !== JSON.stringify(expected.counts))
-    errors.push("counts differ from upstream data");
+    blocking.push("counts differ from upstream data");
   if (result.code !== expected.code || (result.code === 0) !== (expected.counts.failed === 0))
-    errors.push("exit code does not match diagnostic status");
+    blocking.push("exit code does not match diagnostic status");
   if (report.unparsedOutput.length)
-    errors.push(`unparsed output: ${report.unparsedOutput.join("\n")}`);
-  if (report.outcome === "unavailable") errors.push(report.summary);
+    blocking.push(`unparsed output: ${report.unparsedOutput.join("\n")}`);
+  if (report.outcome === "unavailable") blocking.push(report.summary);
   for (const check of report.checks) {
-    if (!check.translated) errors.push(`untranslated label: ${check.originalLabel}`);
-    if (check.fixTranslated === false) errors.push(`untranslated remedy: ${check.originalFix}`);
+    if (!check.translated) review.push(`untranslated label: ${check.originalLabel}`);
+    if (check.fixTranslated === false) review.push(`untranslated remedy: ${check.originalFix}`);
     if (check.translated && !/[ぁ-んァ-ヶ一-龯]/.test(check.label))
-      errors.push(`label has no Japanese text: ${check.originalLabel}`);
+      blocking.push(`label has no Japanese text: ${check.originalLabel}`);
     if (check.fixTranslated && check.fix && !/[ぁ-んァ-ヶ一-龯]/.test(check.fix))
-      errors.push(`remedy has no Japanese text: ${check.originalFix}`);
+      blocking.push(`remedy has no Japanese text: ${check.originalFix}`);
   }
-  return errors;
+  return { blocking, review };
+}
+
+export function compareDoctorContract(
+  result: DoctorCommandResult,
+  expected: ExpectedDoctor,
+): string[] {
+  const { blocking, review } = inspectDoctorContract(result, expected);
+  return [...blocking, ...review];
 }
 
 /** All evidence paths are confined to the committed fixture directory. */
@@ -145,6 +170,17 @@ export function checkDoctorEvidence(
         throw new Error("invalid release provenance");
       if (!release.sourceDigests?.["core/tools/aidlc-doctor.ts"])
         throw new Error("Doctor dependency fingerprints missing");
+      if (release.dependencyReview !== undefined) {
+        const review = release.dependencyReview;
+        if (
+          typeof review?.comparedWithVersion !== "string" ||
+          registry.releases[review.comparedWithVersion]?.kind !== "captured" ||
+          compareDoctorVersions(review.comparedWithVersion, version) >= 0 ||
+          !Number.isSafeInteger(review.changedFileCount) ||
+          review.changedFileCount < 0
+        )
+          throw new Error("invalid Doctor dependency review metadata");
+      }
       const captures = release.captures ?? [];
       for (const platform of DOCTOR_PLATFORMS)
         for (const [channel, harness, scenario] of REQUIRED_DOCTOR_CASES) {
