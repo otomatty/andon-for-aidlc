@@ -26,8 +26,7 @@
     "packages/vscode-extension/tests/fixtures/doctor/captured",
     "docs",
     ".claude",
-    ".cursor",
-    "install.ts"
+    ".cursor"
   ],
   "overrides": [
     {

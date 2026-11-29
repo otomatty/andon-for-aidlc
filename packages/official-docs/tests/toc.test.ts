@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { folderLabel, humanizeDirName } from "../src/folder-labels.ts";
+import { resolvePage } from "../src/resolve.ts";
 import { DOC_SECTIONS } from "../src/roots.ts";
 import { listToc } from "../src/toc.ts";
 import type { TocNode } from "../src/types.ts";
@@ -77,13 +78,19 @@ describe("listToc", () => {
     expect(harnesses?.children.some((n) => n.path === "guide/harnesses/cursor.md")).toBe(true);
   }, 20_000);
 
-  it.each(["en", "ja"] as const)(
-    "opens the English stages README from the %s TOC",
-    async (locale) => {
+  it.each([
+    ["en", "Stages"],
+    ["ja", "ステージ"],
+  ] as const)(
+    "uses the localized stages README as the category title and page in %s",
+    async (locale, title) => {
       const toc = expectOk(await listToc(workspaceRoot, locale));
       const stages = toc.reference.find((n) => n.id === "reference/04-stages");
-      expect(stages).toMatchObject({ path: "reference/04-stages/README.md", title: "Stages" });
-      expect(paths(stages?.children ?? [])).not.toContain("reference/04-stages/README.md");
+      const readmePath = "reference/04-stages/README.md";
+      expect(stages).toMatchObject({ path: readmePath, title });
+      const page = expectOk(await resolvePage({ workspaceRoot, locale, path: readmePath }));
+      expect(page).toMatchObject({ localeServed: locale, title });
+      expect(paths(stages?.children ?? [])).not.toContain(readmePath);
       expect(paths(stages?.children ?? [])).toContain("reference/04-stages/ideation.md");
     },
     20_000,

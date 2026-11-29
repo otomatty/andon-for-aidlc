@@ -15,7 +15,6 @@
     ".git/",
     ".claude/",
     ".cursor/",
-    "install.ts",
     ".codex/",
     ".agents/",
     "aidlc/",

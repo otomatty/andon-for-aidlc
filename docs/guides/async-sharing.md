@@ -243,6 +243,8 @@ git diff <前回見た sha> origin/main -- aidlc/
 | `aidlc/spaces/*/intents/*/audit/*.md`           | 監査ログ。**クローンごとのシャード**（`<host>-<clone>.md`）として commit される |
 | `aidlc/spaces/*/intents/*/<phase>/<stage>/*.md` | 各ステージの成果物と観察日誌（`memory.md`）                                     |
 
+Unit ごとのステージでは、インテントの記録ディレクトリ内の `construction/<unit>/<stage>/*.md` に成果物と観察日誌を置きます。
+
 ### 共有されない（`.gitignore` されている）
 
 | 対象                                          | 理由                                                                               |

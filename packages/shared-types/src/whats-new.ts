@@ -13,10 +13,11 @@ import type { WhatsNewEntry } from "./onboarding.ts";
  */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
-    id: "kiro-harness-names",
+    id: "workflows-2-11-5",
     date: "2026-11-29",
-    title: "Kiro の導入・更新を新しい CLI に合わせました",
-    body: "セットアップとバージョン確認に Kiro と Kiro CLI (V2) を表示します。Kiro は IDE と CLI v3 に対応します。既存の Kiro CLI (V2) プロジェクトも、同じツールの設定のまま更新できます。",
+    title: "aidlc-workflows 2.11.5 に対応しました",
+    body: "同梱ドキュメントと導入や更新の対象が 2.11.4 の変更を含む 2.11.5 になったため、各プロジェクトで AI-DLC を更新し、主な変更を「ドキュメント」の更新のハイライトで確認してください。Kiro の表示は「Kiro」と「Kiro CLI (V2)」になり、既存の Kiro CLI (V2) のプロジェクトは同じツールのまま更新できます。",
+    action: { label: "ドキュメントを開く", target: "docs" },
   },
   {
     id: "workflows-2-11-3",

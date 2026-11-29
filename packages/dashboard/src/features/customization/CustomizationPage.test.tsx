@@ -184,6 +184,14 @@ afterEach(() => {
 });
 
 describe("customization page", () => {
+  it("offers all supported knowledge document formats in the file picker", async () => {
+    render(<CustomizationPage open />);
+    await openRule();
+    expect(screen.getByLabelText("文書原本").getAttribute("accept")).toBe(
+      ".pdf,.docx,.xlsx,.html,.htm,.md,.txt,.csv",
+    );
+  });
+
   it("navigates from concept cards through lists to editable details", async () => {
     render(<CustomizationPage open />);
     expect(await openRule()).toBeTruthy();
