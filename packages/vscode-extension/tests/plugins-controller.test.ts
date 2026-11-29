@@ -26,8 +26,8 @@ async function readJson(file: string): Promise<unknown> {
 }
 
 type Fake = {
-  /** What `plugin sync` does to the project; `"nothing"` stands for a silent compose. */
-  sync: "compose" | "nothing" | { code: number; stdout: string; stderr?: string };
+  /** What `plugin sync` writes to the project, or the error it returns. */
+  sync: "compose" | "record-only" | "nothing" | { code: number; stdout: string; stderr?: string };
   /** Resolves when the runner is called for the step, for cancellation tests. */
   hang?: "sync";
   /** Exit codes for each `plugin select`, in order; the selection is written only on 0. */
@@ -71,13 +71,15 @@ async function setup(fake: Fake = { sync: "compose" }, overrides: Partial<Plugin
         return { code: 1, stdout: "", stderr: "aborted", failure: "aborted" };
       }
       if (typeof fake.sync === "object") return { stderr: "", ...fake.sync };
-      if (fake.sync === "compose") {
+      if (fake.sync !== "nothing") {
         await write(path.join(data, "plugin-compose-focus.json"), {
           schemaVersion: 1,
           name: "focus",
           version: "0.1.0",
           sourceHash: plugin.sourceHash,
         });
+      }
+      if (fake.sync === "compose") {
         await write(path.join(data, "stage-graph.json"), [
           { slug: "requirements-analysis" },
           { slug: "focus-test", plugin: "focus" },
@@ -192,6 +194,21 @@ describe("plugins controller", () => {
     const selects = calls.filter((call) => call.args[2] === "select").map((call) => call.args[3]);
     expect(selects).toEqual(["aidlc,focus", "aidlc"]);
     expect(lastState()?.plugins[0]?.status).toBe("not-installed");
+  });
+
+  it("rejects a recorded composition with no plugin stages and restores the selection", async () => {
+    const { controller, calls, result, lastState } = await setup({ sync: "record-only" });
+    await controller.receive({ type: "plugins-action", action: "install", name: "focus" });
+    expect(result()).toMatchObject({
+      result: {
+        outcome: "failed",
+        doctor: true,
+        message: expect.stringContaining("ステージの構成にプラグインのステージがありません。"),
+      },
+    });
+    const selects = calls.filter((call) => call.args[2] === "select").map((call) => call.args[3]);
+    expect(selects).toEqual(["aidlc,focus", "aidlc"]);
+    expect(lastState()?.plugins[0]?.status).toBe("disabled");
   });
 
   it("reports the CLI's own message when a step fails", async () => {

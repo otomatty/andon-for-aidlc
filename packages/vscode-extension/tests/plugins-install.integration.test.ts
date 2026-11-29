@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,24 +41,11 @@ function project(name: string): string {
   return root;
 }
 
-/**
- * The project's in-repo dispatcher stands in for the native binary's `aidlc engine …`. With
- * `hideGraphDuringSync`, the project's `aidlc-graph.ts` is away while the plugin is composed: the
- * compose hook then returns without a word and `plugin sync` still succeeds, as it does in a
- * native project that lacks the file.
- */
-function engine(root: string, hideGraphDuringSync = false): SetupRunner {
+/** The project's in-repo dispatcher stands in for the native binary's `aidlc engine …`. */
+function engine(root: string): SetupRunner {
   const dispatcher = path.join(root, ".claude", "tools", "aidlc.ts");
-  const graph = path.join(root, ".claude", "tools", "aidlc-graph.ts");
-  return async (_command, args, cwd, env, signal) => {
-    const hide = hideGraphDuringSync && args[2] === "sync";
-    if (hide) renameSync(graph, `${graph}.away`);
-    try {
-      return await runSetupProcess("bun", [dispatcher, ...args], cwd, env, signal);
-    } finally {
-      if (hide) renameSync(`${graph}.away`, graph);
-    }
-  };
+  return (_command, args, cwd, env, signal) =>
+    runSetupProcess("bun", [dispatcher, ...args], cwd, env, signal);
 }
 
 function controller(root: string, runner: SetupRunner = engine(root)) {
@@ -109,14 +96,19 @@ describe.skipIf(focus === undefined)("installing focus with the engine", () => {
     expect(status()).toBe("enabled");
   }, 120_000);
 
-  it("fails, and says what to run, when the engine composes nothing", async () => {
-    // Without aidlc-graph.ts the compose hook returns without a word. Since 2.11.1 `plugin sync`
-    // notices and fails itself; the controller's own graph check stays as the backstop.
-    const root = project("no-graph");
-    const { instance, result, status } = controller(root, engine(root, true));
+  it("reports the engine's sync error and leaves focus uninstalled", async () => {
+    const root = project("sync-failure");
+    const run = engine(root);
+    const { instance, result, status } = controller(root, (command, args, cwd, env, signal) =>
+      // Fail the real engine after its first sync write to exercise transaction rollback.
+      run(command, args, cwd, { ...env, AIDLC_PLUGIN_SYNC_FAIL_AFTER: "1" }, signal),
+    );
     await instance.receive({ type: "plugins-action", action: "install", name: "focus" });
-    expect(result()).toMatchObject({ outcome: "failed", action: "install" });
-    expect(result()).toMatchObject({ message: expect.stringContaining("focus is not composed") });
-    expect(status()).not.toBe("enabled");
+    expect(result()).toMatchObject({
+      outcome: "failed",
+      action: "install",
+      message: expect.stringContaining("injected transaction failure after operation 1"),
+    });
+    expect(status()).toBe("not-installed");
   }, 120_000);
 });

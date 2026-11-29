@@ -77,17 +77,34 @@ describe("listToc", () => {
     expect(harnesses?.children.some((n) => n.path === "guide/harnesses/cursor.md")).toBe(true);
   }, 20_000);
 
-  it("labels a README-less directory and leaves it unclickable", async () => {
-    const en = expectOk(await listToc(workspaceRoot, "en"));
-    const stages = en.reference.find((n) => n.id === "reference/04-stages");
-    expect(stages).toBeDefined();
-    expect(stages?.path).toBeUndefined();
-    expect(stages?.title).toBe("Stages");
-    expect(stages?.children.some((n) => n.path === "reference/04-stages/ideation.md")).toBe(true);
+  it.each(["en", "ja"] as const)(
+    "opens the English stages README from the %s TOC",
+    async (locale) => {
+      const toc = expectOk(await listToc(workspaceRoot, locale));
+      const stages = toc.reference.find((n) => n.id === "reference/04-stages");
+      expect(stages).toMatchObject({ path: "reference/04-stages/README.md", title: "Stages" });
+      expect(paths(stages?.children ?? [])).not.toContain("reference/04-stages/README.md");
+      expect(paths(stages?.children ?? [])).toContain("reference/04-stages/ideation.md");
+    },
+    20_000,
+  );
 
-    const ja = expectOk(await listToc(workspaceRoot, "ja"));
-    expect(ja.reference.find((n) => n.id === "reference/04-stages")?.title).toBe("ステージ");
-  }, 20_000);
+  it.each([
+    ["en", "Writing Inputs"],
+    ["ja", "入力文書の書き方"],
+  ] as const)(
+    "labels a README-less directory and leaves it unclickable in %s",
+    async (locale, title) => {
+      const toc = expectOk(await listToc(workspaceRoot, locale));
+      const inputs = toc.guide.find((n) => n.id === "guide/writing-inputs");
+      expect(inputs?.title).toBe(title);
+      expect(inputs?.path).toBeUndefined();
+      expect(paths(inputs?.children ?? [])).toContain(
+        "guide/writing-inputs/vision-document-guide.md",
+      );
+    },
+    20_000,
+  );
 
   it("orders files before sub-directories at every level", async () => {
     const toc = expectOk(await listToc(workspaceRoot, "en"));
